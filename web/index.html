@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>项目排期表 · 轻表</title>
+  <link rel="icon" type="image/svg+xml" href="/sheet.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/layout.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="document">
+      <img class="logo" src="/sheet.svg" width="30" height="34" alt="">
+      <h1>项目排期表</h1>
+      <span id="sync" role="status"><i data-icon="cloud"></i>连接中</span>
+    </div>
+    <div class="actions play-only">
+      <button id="help" class="icon-btn" title="使用帮助（?）" aria-label="使用帮助"><i data-icon="help"></i></button>
+      <span class="divider"></span>
+      <button class="btn hide-btn" data-cover title="快速隐藏，切换至任务清单（Esc）" aria-label="快速隐藏（Esc）"><i data-icon="hide"></i><span>切换视图</span><kbd>Esc</kbd></button>
+      <button id="away" class="btn outline" title="通知对方稍等一下" aria-pressed="false" hidden><i data-icon="coffee"></i><span>离开一下</span></button>
+      <button id="invite" class="btn primary"><i data-icon="invite"></i><span>邀请协作</span></button>
+    </div>
+    <div class="actions cover-only">
+      <button class="btn" id="export"><i data-icon="download"></i>导出</button>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace play-only">
+    <section class="sheet panel" aria-label="中国象棋棋盘">
+      <div class="toolbar">
+        <button class="tool" id="undo" title="撤回（Ctrl + Z）" disabled><i data-icon="undo"></i>撤回</button>
+        <button class="tool" id="reset" title="重新开始"><i data-icon="reset"></i><span data-quiet="重置">重开</span></button>
+        <span class="divider"></span>
+        <button class="tool" id="flip" title="翻转视角（F）" aria-pressed="false"><i data-icon="flip"></i>翻转</button>
+        <button class="tool" id="codes" title="棋子切换为代号（C）" aria-pressed="false"><i data-icon="hash"></i>代号</button>
+        <button class="tool" id="tomato" title="丢番茄（T）" aria-label="丢番茄" disabled><i data-icon="tomato"></i><span>丢番茄</span></button>
+        <button class="tool" id="compact" title="紧凑视图（M）" aria-pressed="false"><i data-icon="small"></i>紧凑</button>
+      </div>
+      <div id="grid" role="grid" aria-label="排期明细，方向键选择，回车移动"></div>
+      <footer class="sheet-foot">
+        <div class="tabs">
+          <span class="tab active"><i data-icon="grid"></i>排期明细</span>
+          <button class="tab" data-cover><i data-icon="list"></i>任务清单</button>
+        </div>
+        <div class="turn" role="status" aria-live="polite">
+          <span id="round"></span>
+          <span class="turn-dot"></span>
+          <strong id="turn">连接中</strong>
+        </div>
+      </footer>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel preferences">
+        <div class="mode segments" aria-label="选择对战模式">
+          <button data-mode="ai" aria-pressed="true" title="真人与电脑对战"><i data-icon="monitor"></i><span data-quiet="单人模式">人机模式</span></button>
+          <button data-mode="lan" aria-pressed="false" title="创建或加入局域网房间"><i data-icon="people"></i>局域网</button>
+        </div>
+        <div id="solo">
+          <div class="field">
+            <span data-quiet="级别">难度</span>
+            <div class="choices" aria-label="人机难度">
+              <button data-level="low" aria-pressed="false">低</button>
+              <button data-level="medium" aria-pressed="true">中</button>
+              <button data-level="high" aria-pressed="false">高</button>
+            </div>
+          </div>
+          <div class="field">
+            <span data-quiet="分组">我方</span>
+            <div class="choices" aria-label="我方先后手">
+              <button data-side="red" aria-pressed="true" title="先手（红方）"><i class="dot red"></i><span data-quiet="一组">先手</span></button>
+              <button data-side="black" aria-pressed="false" title="后手（黑方）"><i class="dot black"></i><span data-quiet="二组">后手</span></button>
+            </div>
+          </div>
+        </div>
+        <div id="pair" hidden>
+          <div class="field">
+            <span>房间号</span>
+            <button class="room-id" id="room-id" title="查看邀请信息"></button>
+            <span id="seat"></span>
+          </div>
+          <div class="pair-actions">
+            <button class="btn outline" id="draw" data-quiet="协商" title="向对方提和">提和</button>
+            <button class="btn outline" id="resign" data-quiet="结束" title="认输并结束本局">认输</button>
+            <button class="btn outline" id="leave">退出</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel log">
+        <div class="log-heading">
+          <i data-icon="history"></i>
+          <h2>操作记录</h2>
+          <span id="total">0</span>
+          <button class="icon-btn" id="copy-log" title="复制操作记录" aria-label="复制操作记录" disabled><i data-icon="copy"></i></button>
+        </div>
+        <div class="log-columns"><span data-quiet="序号">回合</span><span><i class="dot red"></i><span data-quiet="一组">先手</span></span><span><i class="dot black"></i><span data-quiet="二组">后手</span></span></div>
+        <div class="log-body">
+          <div id="log-rows" aria-label="行棋记录"></div>
+          <div id="empty" class="empty">
+            <svg width="94" height="78" viewBox="0 0 94 78" fill="none" aria-hidden="true">
+              <ellipse cx="47" cy="68" rx="35" ry="4" fill="#e9eef2"/>
+              <g stroke-linejoin="round" stroke-linecap="round">
+                <rect x="20" y="14" width="39" height="48" rx="4" fill="#f0f4f7" stroke="#cad5df" stroke-width="1.4" transform="rotate(-10 39 38)"/>
+                <path d="M32 10h26l10 10v40a4 4 0 0 1-4 4H32a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z" fill="white" stroke="#c2ced9" stroke-width="1.5"/>
+                <path d="M58 10v7a3 3 0 0 0 3 3h7" fill="#edf2f6" stroke="#c2ced9" stroke-width="1.5"/>
+                <path d="M37 26h17M37 34h21M37 42h13M37 50h9" stroke="#d6dee6" stroke-width="2.5"/>
+                <circle cx="65" cy="53" r="13" fill="#e0f4ec" stroke="#75b8a3" stroke-width="1.5"/>
+                <path d="M65 46v7l5 3" stroke="#46987f" stroke-width="2"/>
+              </g>
+            </svg>
+            <span>暂无操作记录</span>
+          </div>
+        </div>
+        <label class="auto" title="切到其他窗口或标签页后，显示任务清单">
+          <i data-icon="shield"></i><span data-quiet="失焦时切换视图">切换窗口时自动隐藏</span>
+          <input type="checkbox" id="auto" role="switch">
+        </label>
+      </section>
+    </aside>
+    <section id="notice" class="notice" role="status" hidden></section>
+  </main>
+
+  <main class="cover-only cover-wrap">
+    <section class="panel cover-sheet">
+      <div class="toolbar">
+        <h2>任务清单</h2>
+        <span class="divider"></span>
+        <button class="tool" id="filter" aria-pressed="false"><i data-icon="filter"></i>未完成</button>
+        <span id="task-count"></span>
+      </div>
+      <div class="cover-scroll"><table id="tasks" aria-label="任务清单"></table></div>
+      <footer class="sheet-foot">
+        <div class="tabs">
+          <button class="tab" id="restore"><i data-icon="grid"></i>排期明细</button>
+          <span class="tab active"><i data-icon="list"></i>任务清单</span>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>需要启用 JavaScript 才能使用本页。</noscript>
+</body>
+</html>

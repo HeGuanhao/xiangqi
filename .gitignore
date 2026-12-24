@@ -1,0 +1,9 @@
+/dist/
+/output/
+/xiangqi
+/.playwright*/
+*.exe
+*.test
+*.log
+*.zip
+.DS_Store
