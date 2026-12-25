@@ -3,7 +3,7 @@
 .effect { position: absolute; pointer-events: none; z-index: 5; top: 0; left: 0; will-change: transform, opacity; }
 .juice, .seed { border-radius: 50%; background: #df4939; }
 .seed { background: #ffba67; }
-#tomato:hover:not(:disabled) { background: #fff1ee; color: #bc4d40; }
+body:not(.coded) #tomato:hover:not(:disabled) { background: #fff1ee; color: #bc4d40; }
 #tomato .icon { width: 18px; height: 18px; }
 #tomato.cooling .icon { opacity: .55; }
 .coded #tomato span { display: none; }
@@ -18,10 +18,51 @@
 .notice > span { margin-right: auto; }
 .notice .btn { height: 32px; font-size: 13px; }
 #toast {
-  position: fixed; z-index: 15; bottom: 22px; left: 50%; transform: translateX(-50%);
-  padding: 10px 18px; border-radius: 8px; background: #293747; color: #fff;
-  font-size: 13px; width: max-content; max-width: calc(100% - 32px); pointer-events: none;
-  box-shadow: 0 4px 14px #23395121;
+  max-width: min(36vw,320px); font-size: 13px; line-height: 1.4; color: var(--green);
+  padding-left: 12px; border-left: 1px solid var(--line); pointer-events: none;
+}
+#toast.error { color: var(--red); }
+.document:has(#toast:not([hidden])) #sync { display: none; }
+#schedule { padding: 0 8px; }
+#schedule[aria-pressed="true"] { color: var(--green); background: #eef7f3; }
+.task-columns { display: none; }
+@media (max-width: 939px) {
+  #schedule { display: none; }
+}
+@media (max-width: 1099px) {
+  #toast { max-width: 21vw; font-size: 12px; }
+  .document:has(#toast:not([hidden])) h1 { display: none; }
+  .document:has(#toast:not([hidden])) { min-width: 0; }
+}
+@media (max-width: 520px) {
+  .document:has(#toast:not([hidden])) .logo { display: none; }
+  #toast { max-width: 100%; padding: 0 6px 0 0; border: none; overflow-wrap: anywhere; }
+}
+
+/* In the wide sheet, the rightmost nine cells remain exactly square.
+   All additional columns are just static text from the local task sheet. */
+.schedule:not(.covered) {
+  --row: clamp(32px, min(4vw, (100svh - 265px) / 10), 44px);
+  --letters: 36px;
+}
+.schedule .workspace { grid-template-columns: minmax(0,1fr); width: min(1080px, 100% - 48px); margin: clamp(15px,4svh,42px) auto; }
+.schedule .sidebar { display: none; }
+.schedule #grid { grid-template-columns: var(--letters) minmax(0,1fr) repeat(9,var(--row)); }
+.schedule .task-columns {
+  display: grid; grid-template-columns: 1.6fr 1fr .83fr 1.15fr .7fr .8fr;
+  color: var(--body); font-size: 13px;
+}
+.schedule .task-columns span {
+  display: flex; align-items: center; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
+  padding: 0 10px; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.schedule .grid-row:first-child .task-columns { background: #f7f9fb; font-weight: 600; }
+.schedule #grid .piece { font-size: 13px; }
+.schedule .cell.valid:empty::before { width: 5px; height: 5px; box-shadow: none; }
+.schedule .cell.check { background: #f6f2e4; }
+.schedule .cell.last-to::before { display: none; }
+@media (max-width: 1040px) {
+  .schedule .task-columns span { padding: 0 7px; }
 }
 
 dialog {
@@ -72,15 +113,30 @@ dialog form { margin-top: 20px; }
 .help-text { padding-top: 12px; border-top: 1px solid var(--soft-line); }
 .help-text p { font-size: 13px; margin: 5px 0; line-height: 1.65; }
 
-.cover-wrap { width: min(1030px, 100% - 48px); margin: 42px auto; }
-.cover-sheet { width: 100%; }
+.cover-wrap { --cover-gap: clamp(15px,4svh,42px); width: min(1080px, 100% - 48px); margin: var(--cover-gap) auto; }
+.cover-sheet {
+  width: 100%; container-type: inline-size;
+  display: flex; flex-direction: column;
+  max-height: calc(100svh - var(--bar) - 2 * var(--cover-gap));
+}
+.cover-sheet .toolbar, .cover-sheet .sheet-foot { flex-shrink: 0; }
 .cover-sheet h2 { margin: 0 10px; }
-#task-count { margin: 0 8px 0 auto; font-size: 13px; color: var(--muted); }
-.cover-scroll { overflow-x: auto; }
+#task-count { margin: 0 auto 0 8px; font-size: 13px; color: var(--muted); }
+.task-search { display: flex; align-items: center; gap: 7px; height: 30px; width: 222px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; }
+.task-search .icon { width: 16px; color: var(--muted); }
+.task-search:focus-within { border-color: var(--accent); }
+#task-query { width: 100%; padding: 0; font-size: 13px; border: 0; outline: none; background: none; }
+#task-query::placeholder { color: var(--muted); }
+.cover-scroll { overflow: auto; min-height: 0; scrollbar-width: thin; }
 #tasks { width: 100%; min-width: 750px; border-collapse: collapse; color: var(--body); font-size: 13px; text-align: left; }
 #tasks th, #tasks td { padding: 0 15px; height: 39px; border: 1px solid var(--soft-line); white-space: nowrap; }
-#tasks th { background: #f2f5f8; font-weight: 600; }
-#tasks tr > :first-child { width: 44px; background: #f7f9fb; color: #8893a2; text-align: center; border-left: 0; }
+#tasks th { background: #f2f5f8; font-weight: 600; position: sticky; top: 0; z-index: 1; }
+#tasks tr > :first-child { width: 52px; padding: 0 9px; background: #f7f9fb; color: #78879a; text-align: center; border-left: 0; }
+#tasks th button { font: inherit; border-radius: 2px; }
+#tasks th button:hover { color: var(--green); }
+#tasks th[aria-sort] button::after { content: "↑"; color: var(--green); font-size: 12px; }
+#tasks th[aria-sort="descending"] button::after { content: "↓"; }
+#tasks td.no-results { height: 148px; color: var(--muted); }
 #tasks tr > :last-child { border-right: 0; }
 #tasks tr:hover td { background: #f7faf9; }
 #tasks .label { font-size: 12px; padding: 4px 9px; border-radius: 4px; color: #657284; background: #f2f4f8; }
@@ -92,15 +148,25 @@ dialog form { margin-top: 20px; }
 #tasks progress::-webkit-progress-value { background: #67ae99; border-radius: 5px; }
 #tasks progress::-moz-progress-bar { background: #67ae99; border-radius: 5px; }
 body.covered #sync { visibility: hidden; }
+@container (max-width: 525px) {
+  .cover-sheet .toolbar { height: auto; flex-wrap: wrap; padding: 7px 12px 10px; gap: 5px; }
+  .cover-sheet h2 { margin-left: 0; }
+  .task-search { width: 100%; }
+  #task-count { margin-left: auto; margin-right: 0; }
+}
 
 @media (min-width: 861px) and (max-height: 700px) {
-  :root { --bar: 54px; --toolbar: 46px; --foot: 40px; --letters: 26px; --row: clamp(35px, (100svh - 215px) / 10, 47px); }
+  :root { --bar: 54px; --toolbar: 42px; --formula: 32px; --foot: 38px; --letters: 26px; --row: clamp(35px, (100svh - 232px) / 10, 47px); }
   .preferences { padding: 16px 18px; }
   .sidebar { gap: 12px; }
   .log-heading, .auto { height: 46px; }
   #solo, #pair { gap: 10px; margin-top: 13px; }
 }
 @container (max-width: 500px) {
+  #review-detail { display: none; }
+  #address-box { width: 66px; }
+  #entry { padding: 0 4px 0 9px; }
+  #entry label { padding-right: 9px; }
   .toolbar { gap: 1px; padding: 0 10px; }
   .tool { padding: 0 8px; gap: 5px; }
   .toolbar .divider { margin: 0 4px; }
@@ -110,8 +176,8 @@ body.covered #sync { visibility: hidden; }
 }
 @media (max-width: 860px) {
   :root {
-    --bar: 58px; --gap: 14px; --toolbar: 46px; --foot: 43px; --letters: 28px;
-    --row: clamp(26px, min((100vw - 26px - var(--letters)) / 9, max(38px, (100svh - 215px) / 10)), 60px);
+    --bar: 58px; --gap: 14px; --toolbar: 44px; --formula: 34px; --foot: 43px; --letters: 28px;
+    --row: clamp(26px, min((100vw - 26px - var(--letters)) / 9, max(38px, (100svh - 245px) / 10)), 60px);
     --rail: 0px;
   }
   .workspace { grid-template-columns: minmax(0,1fr); width: var(--board-width); margin: 18px auto 28px; }
@@ -122,10 +188,10 @@ body.covered #sync { visibility: hidden; }
   .log-body { min-height: 190px; }
   .topbar { padding: 0 19px; }
   .notice { grid-row: 2; top: 8px; bottom: auto; }
-  .cover-wrap { margin: 18px auto; width: calc(100% - 24px); }
+  .cover-wrap { --cover-gap: 18px; width: calc(100% - 24px); }
 }
 @media (max-width: 730px) {
-  #sync { display: none; }
+  #sync, #help { display: none; }
 }
 @media (max-width: 600px) {
   :root { --gap: 12px; }
@@ -159,6 +225,7 @@ body.covered #sync { visibility: hidden; }
   dialog { padding: 20px; }
 }
 @media (max-width: 425px) {
+  .help-list { grid-template-columns: 1fr; }
   #away:not([hidden]) ~ #invite { width: 32px; padding: 0; }
   #away:not([hidden]) ~ #invite span { display: none; }
   #away:not([hidden]) ~ #invite .icon { display: block; }
@@ -181,7 +248,7 @@ body.covered #sync { visibility: hidden; }
   .piece { width: 23px; font-size: 14px; }
 }
 
-body.compact:not(.covered) { --bar: 48px; --toolbar: 38px; --foot: 34px; --letters: 22px; --row: clamp(29px, min((100svh - 180px) / 10, (100vw - 42px) / 9), 36px); }
+body.compact:not(.covered) { --bar: 48px; --toolbar: 38px; --formula: 31px; --foot: 34px; --letters: 22px; --row: clamp(27px, min((100svh - 210px) / 10, (100vw - 42px) / 9), 36px); }
 .compact .workspace { grid-template-columns: minmax(0,1fr); width: var(--board-width); margin: 16px auto; gap: 8px; }
 .compact .sidebar, .compact #round, .compact #tomato span, .compact .toolbar .divider { display: none; }
 .compact .toolbar { gap: 1px; justify-content: space-between; padding: 0 6px; }
@@ -198,6 +265,15 @@ body.compact:not(.covered) { --bar: 48px; --toolbar: 38px; --foot: 34px; --lette
 .compact:not(.covered) .logo { width: 23px; height: 26px; }
 .compact:not(.covered) h1 { font-size: 16px; }
 @container (max-width: 410px) {
+  .formula { padding-right: 3px; font-size: 12px; }
+  #address-box { width: 55px; font-size: 12px; }
+  #entry { padding: 0 3px 0 7px; }
+  #entry label { font-size: 14px; padding-right: 6px; }
+  #timeline { padding-left: 3px; }
+  .formula button { min-width: 25px; }
+  .formula .icon-btn { width: 25px; }
+  #review-at, #pending { padding-left: 7px; }
+  .reviewing #last .icon { display: none; }
   .toolbar { padding: 0 6px; justify-content: space-between; }
   .toolbar .tool { gap: 4px; font-size: 12px; padding: 0 5px; }
   .toolbar .divider, #round { display: none; }
@@ -207,6 +283,9 @@ body.compact:not(.covered) { --bar: 48px; --toolbar: 38px; --foot: 34px; --lette
   .tab { padding: 0 8px; }
 }
 @container (max-width: 345px) {
+  #entry label { display: none; }
+  #cancel-move { padding: 0 6px; }
+  #send-move .icon { display: none; }
   .toolbar #compact { font-size: 0; gap: 0; }
   .toolbar .tool { padding: 0 3px; }
   .tabs .icon { display: none; }

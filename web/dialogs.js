@@ -13,6 +13,7 @@ export function message(text, error = false) {
     return
   }
   const node = $('#toast')
+  node.classList.toggle('error',error)
   node.textContent = text
   node.hidden = false
   clearTimeout(toastTimer)
@@ -42,7 +43,7 @@ export async function copy(text, what) {
   message(what+'已复制')
 }
 
-function show(kind, title, glyph, body) {
+export function show(kind, title, glyph, body) {
   if (document.body.classList.contains('covered')) return false
   $('#toast').hidden = true
   dialog.dataset.kind = kind
@@ -74,35 +75,40 @@ export function help() {
   const items = [
     ['隐藏 / 恢复','Esc'],['丢番茄','T'],['代号显示','C'],['紧凑视图','M'],
     ['翻转视角','F'],['撤回','Ctrl','Z'],['选格','↑','↓','←','→'],['选中 / 移动','Enter'],
+    ['输入走法','/'],['前后回看','[',']'],['回到开局','Home'],['回到最新','End'],
   ]
   const keys = items.map(([name,...codes]) => '<div><dt>'+name+'</dt><dd>'+
     codes.map(k => '<kbd>'+k+'</kbd>').join('')+'</dd></div>').join('')
   show('help','使用帮助','help','<dl class="help-list">'+keys+'</dl>'+`
     <div class="help-text">
       <p>按中国象棋规则走棋。先手为红方，后手为深色方。点选己方棋子，再点绿色标记处，也可用鼠标拖动。第 5、6 行之间是河界。</p>
+      <p>按 / 在公式栏输入 H8 E8 或「炮二平五」，回车提交。已选中棋子时可以只输终点。视图设置里可以开启二次确认。</p>
+      <p>点击操作记录或用公式栏右侧箭头回看，点「坐标」可切换中文棋谱。回看只读，点「回到最新」继续。</p>
       <p>代号 K、A、B、N、R、C、P 分别表示将帅、士、象、马、车、炮、兵卒。数字 1 是先手，2 是后手。</p>
+      <p>宽屏按 Q 切换并排视图。左侧是示例任务，右侧可用代号操作。再按 Q 恢复之前的布局。</p>
       <p>点「邀请协作」创建局域网房间，发送链接给同一网络的伙伴。刷新当前标签页可以续局。主机退出后本次数据清空。</p>
       <p>双人对局时点「离开一下」通知对方稍候。点「我回来了」或走一步即可恢复。暂离期间不锁定棋盘。</p>
-      <p>丢番茄会瞄准对方刚移动的棋子，开局瞄准将帅。隐藏时不显示动画，棋局继续同步。</p>
-      <p>按 Esc 或点「任务清单」切换到示例表格。再按 Esc 或点「排期明细」恢复。</p>
+      <p>丢番茄会标记对方刚移动的棋子，开局标记将帅。默认没有动画，可在视图设置中开启。</p>
+      <p>按 Esc 或点「任务清单」立即切换。切走窗口时默认也会隐藏，仍会同步。再按 Esc 或点「排期明细」恢复。</p>
     </div>
     <div class="dialog-actions"><button class="btn primary" data-close>知道了</button></div>`)
 }
 
 export function invite(state, submit, initial = '', error = '') {
+  const quiet = document.body.classList.contains('coded')
   const warning = state?.mode === 'ai' && state?.history.length && !state.result
-    ? '<p class="dialog-note"><b>创建或加入后将结束当前人机对局。</b></p>' : ''
+    ? '<p class="dialog-note"><b>创建或加入后将结束当前'+(quiet ? '单人任务' : '人机对局')+'。</b></p>' : ''
   if (!show('invite','局域网协作','people',`
     <div class="segments">
       <button id="create-tab" aria-pressed="true">创建房间</button>
       <button id="join-tab" aria-pressed="false">加入房间</button>
     </div>
     <div id="create-view">
-      <p class="dialog-note">和同一局域网的伙伴双人对战。开房后复制邀请链接，对方用浏览器打开即可加入。</p>
-      <div class="field"><span>我方</span>
+      <p class="dialog-note">将邀请链接发给同一局域网的伙伴，对方用浏览器打开即可加入。</p>
+      <div class="field"><span>`+(quiet ? '分组' : '我方')+`</span>
         <div class="choices">
-          <button data-seat="red" aria-pressed="true"><i class="dot red"></i>先手</button>
-          <button data-seat="black" aria-pressed="false"><i class="dot black"></i>后手</button>
+          <button data-seat="red" aria-pressed="true"><i class="dot red"></i>`+(quiet ? '一组' : '先手')+`</button>
+          <button data-seat="black" aria-pressed="false"><i class="dot black"></i>`+(quiet ? '二组' : '后手')+`</button>
         </div>
       </div>
     </div>

@@ -9,7 +9,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+
+	"xiangqi/internal/update"
 )
 
 type Address struct {
@@ -21,6 +24,10 @@ type Server struct {
 	hub       *hub
 	files     http.Handler
 	addresses []Address
+	Updates   interface {
+		Status() update.Status
+		Check()
+	}
 }
 
 func New(web fs.FS, addresses []Address) *Server {
@@ -49,6 +56,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api":
 		s.api(w, r)
+	case "/update":
+		s.update(w, r, ip)
 	case "/addresses":
 		// Remote guests already know a usable address. Do not disclose
 		// the host's other network interfaces to them.
@@ -71,6 +80,39 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		s.files.ServeHTTP(w, r)
 	}
+}
+
+// The guest interface cannot start host updates. Check the real TCP peer,
+// the listener port and a literal loopback Host to reject DNS rebinding.
+func (s *Server) update(w http.ResponseWriter, r *http.Request, ip net.IP) {
+	local, _ := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	host, port, err := net.SplitHostPort(r.Host)
+	if err != nil && (r.Host == "127.0.0.1" || r.Host == "localhost") {
+		host, port = r.Host, "80"
+	}
+	if !ip.IsLoopback() || local == nil || !local.IP.IsLoopback() ||
+		(host != "127.0.0.1" && host != "localhost") || port != strconv.Itoa(local.Port) || s.Updates == nil {
+		http.NotFound(w, r)
+		return
+	}
+	origin := r.Header.Get("Origin")
+	if origin != "" && origin != "http://"+r.Host {
+		http.Error(w, "仅限本机页面", http.StatusForbidden)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+	case http.MethodPost:
+		if origin == "" || r.Header.Get("X-Update-Check") != "1" || r.ContentLength != 0 {
+			http.Error(w, "请从本机设置检查更新", http.StatusForbidden)
+			return
+		}
+		s.Updates.Check()
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	respond(w, http.StatusOK, s.Updates.Status())
 }
 
 func (s *Server) api(w http.ResponseWriter, r *http.Request) {

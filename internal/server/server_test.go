@@ -291,8 +291,15 @@ func TestTomatoesAndSimultaneousMoves(t *testing.T) {
 	if toss.Version != host.Version || len(toss.Tomatoes) != 1 || toss.Tomatoes[0].To != 4 || toss.Tomatoes[0].From != 85 {
 		t.Fatal("bad opening reaction")
 	}
+	reloaded := a.call(action(toss, "state"), 200)
+	if toss.TomatoWaitMS > 2500 || reloaded.TomatoWaitMS <= 0 || reloaded.TomatoWaitMS > toss.TomatoWaitMS {
+		t.Fatal("a reload should resume the remaining cooldown")
+	}
 	a.call(action(host, "tomato"), 429)
 	other := b.call(action(guest, "wait"), 200)
+	if other.TomatoWaitMS != 0 {
+		t.Fatal("a reaction should never block the other seat")
+	}
 	if other.Sequence != 1 || other.Board != host.Board || len(other.History) != 0 {
 		t.Fatal("reaction not synchronized independently")
 	}
@@ -301,7 +308,13 @@ func TestTomatoesAndSimultaneousMoves(t *testing.T) {
 	if len(guest.Tomatoes) != 2 || guest.Tomatoes[1].To != 45 || len(guest.Legal) == 0 || guest.Version != host.Version {
 		t.Fatal("simultaneous move/throw was lost")
 	}
-	b.call(play(guest, 27, 36), 200)
+	guest = b.call(play(guest, 27, 36), 200)
+	guest = b.call(action(guest, "reset"), 200)
+	host = a.call(action(guest, "accept"), 200)
+	if host.TomatoWaitMS != 0 || len(host.Tomatoes) != 0 {
+		t.Fatal("rematch retained a reaction from the previous game")
+	}
+	a.call(action(host, "tomato"), 200)
 }
 
 func TestTomatoWhileComputerIsThinking(t *testing.T) {

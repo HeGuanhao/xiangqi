@@ -1,5 +1,14 @@
 // The toolbar and the cover use the same small, locally drawn line icons.
 const paths = {
+  columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M13 9v11"/>',
+  sliders: '<path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  first: '<path d="M6 5v14m12-13-7 6 7 6"/>',
+  prev: '<path d="m15 6-6 6 6 6"/>',
+  next: '<path d="m9 6 6 6-6 6"/>',
+  last: '<path d="M18 5v14M6 6l7 6-7 6"/>',
+  enter: '<path d="M20 5v9H4m5-5-5 5 5 5"/>',
+  flag: '<path d="M5 21V4m0 1c5-5 9 4 15-1v10c-6 5-10-4-15 1"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
   coffee: '<path d="M3 9h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zm14 0h1.5a3 3 0 0 1 0 6h-1.6M3 22h16M6 3v2m4-3v3m4-2v2"/>',
   tomato: '<path d="M7.5 6.7c-3 .6-5.1 2.9-5.1 6.4 0 4.5 3.8 8 9.6 8s9.6-3.5 9.6-8c0-3.5-2.1-5.8-5.1-6.4"/><path d="M8 4.8 12 7l4-2.2m-9 5.4L12 7l5 3.2M12 7V5c0-1 .5-2 1.5-2.5M12 7v4"/>',
   cloud: '<path d="M7 18H6a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.6 8a5.1 5.1 0 0 1 .4 10h-1"/><path d="m8.5 14.8 2.5 2.5 5.2-5.2"/>',

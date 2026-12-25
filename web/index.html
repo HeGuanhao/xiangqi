@@ -10,17 +10,20 @@
   <link rel="stylesheet" href="/layout.css">
   <script type="module" src="/app.js"></script>
 </head>
-<body>
+<body class="loading">
   <header class="topbar">
     <div class="document">
       <img class="logo" src="/sheet.svg" width="30" height="34" alt="">
       <h1>项目排期表</h1>
       <span id="sync" role="status"><i data-icon="cloud"></i>连接中</span>
+      <span id="toast" role="status" hidden></span>
     </div>
     <div class="actions play-only">
+      <button id="settings" class="icon-btn" title="视图设置" aria-label="视图设置"><i data-icon="sliders"></i></button>
       <button id="help" class="icon-btn" title="使用帮助（?）" aria-label="使用帮助"><i data-icon="help"></i></button>
       <span class="divider"></span>
-      <button class="btn hide-btn" data-cover title="快速隐藏，切换至任务清单（Esc）" aria-label="快速隐藏（Esc）"><i data-icon="hide"></i><span>切换视图</span><kbd>Esc</kbd></button>
+      <button class="btn" id="schedule" title="并排显示任务与代号（Q）" aria-pressed="false"><i data-icon="columns"></i>并排视图<kbd>Q</kbd></button>
+      <button class="btn hide-btn" data-cover title="切换到任务清单（Esc）" aria-label="快速隐藏（Esc）"><i data-icon="hide"></i><span>任务清单</span><kbd>Esc</kbd></button>
       <button id="away" class="btn outline" title="通知对方稍等一下" aria-pressed="false" hidden><i data-icon="coffee"></i><span>离开一下</span></button>
       <button id="invite" class="btn primary"><i data-icon="invite"></i><span>邀请协作</span></button>
     </div>
@@ -36,9 +39,29 @@
         <button class="tool" id="reset" title="重新开始"><i data-icon="reset"></i><span data-quiet="重置">重开</span></button>
         <span class="divider"></span>
         <button class="tool" id="flip" title="翻转视角（F）" aria-pressed="false"><i data-icon="flip"></i>翻转</button>
-        <button class="tool" id="codes" title="棋子切换为代号（C）" aria-pressed="false"><i data-icon="hash"></i>代号</button>
+        <button class="tool" id="codes" title="切换代号显示（C）" aria-pressed="false"><i data-icon="hash"></i>代号</button>
         <button class="tool" id="tomato" title="丢番茄（T）" aria-label="丢番茄" disabled><i data-icon="tomato"></i><span>丢番茄</span></button>
         <button class="tool" id="compact" title="紧凑视图（M）" aria-pressed="false"><i data-icon="small"></i>紧凑</button>
+      </div>
+      <div class="formula">
+        <span id="address-box">A1:I10</span>
+        <form id="entry">
+          <label for="expression" title="输入坐标（/）">fx</label>
+          <input id="expression" aria-label="输入坐标或走法" autocomplete="off" autocapitalize="off" maxlength="28" spellcheck="false" enterkeyhint="go" disabled>
+          <button class="icon-btn" title="提交（Enter）" aria-label="提交输入" disabled><i data-icon="enter"></i></button>
+        </form>
+        <span id="review-at" hidden><span id="review-count"></span><span id="review-detail"></span></span>
+        <div id="timeline" aria-label="浏览操作记录">
+          <button class="icon-btn" id="first" title="初始状态（Home）" aria-label="初始状态" disabled><i data-icon="first"></i></button>
+          <button class="icon-btn" id="prev" title="上一步（[）" aria-label="上一步" disabled><i data-icon="prev"></i></button>
+          <button class="icon-btn" id="next" title="下一步（]）" aria-label="下一步" disabled><i data-icon="next"></i></button>
+          <button id="last" title="回到最新（End）" aria-label="回到最新" disabled><i data-icon="last"></i><span>回到最新</span></button>
+        </div>
+        <div id="pending" hidden>
+          <span id="pending-label" role="status"></span>
+          <button id="cancel-move">取消</button>
+          <button id="send-move" title="确认（Enter）"><i data-icon="check"></i>确认</button>
+        </div>
       </div>
       <div id="grid" role="grid" aria-label="排期明细，方向键选择，回车移动"></div>
       <footer class="sheet-foot">
@@ -57,7 +80,7 @@
     <aside class="sidebar">
       <section class="panel preferences">
         <div class="mode segments" aria-label="选择对战模式">
-          <button data-mode="ai" aria-pressed="true" title="真人与电脑对战"><i data-icon="monitor"></i><span data-quiet="单人模式">人机模式</span></button>
+          <button data-mode="ai" aria-pressed="true" title="真人与电脑对战" data-quiet-title="单人模式"><i data-icon="monitor"></i><span data-quiet="单人模式">人机模式</span></button>
           <button data-mode="lan" aria-pressed="false" title="创建或加入局域网房间"><i data-icon="people"></i>局域网</button>
         </div>
         <div id="solo">
@@ -72,8 +95,8 @@
           <div class="field">
             <span data-quiet="分组">我方</span>
             <div class="choices" aria-label="我方先后手">
-              <button data-side="red" aria-pressed="true" title="先手（红方）"><i class="dot red"></i><span data-quiet="一组">先手</span></button>
-              <button data-side="black" aria-pressed="false" title="后手（黑方）"><i class="dot black"></i><span data-quiet="二组">后手</span></button>
+              <button data-side="red" aria-pressed="true" title="先手（红方）" data-quiet-title="一组"><i class="dot red"></i><span data-quiet="一组">先手</span></button>
+              <button data-side="black" aria-pressed="false" title="后手（黑方）" data-quiet-title="二组"><i class="dot black"></i><span data-quiet="二组">后手</span></button>
             </div>
           </div>
         </div>
@@ -84,8 +107,8 @@
             <span id="seat"></span>
           </div>
           <div class="pair-actions">
-            <button class="btn outline" id="draw" data-quiet="协商" title="向对方提和">提和</button>
-            <button class="btn outline" id="resign" data-quiet="结束" title="认输并结束本局">认输</button>
+            <button class="btn outline" id="draw" data-quiet="协商" title="向对方提和" data-quiet-title="协商结束">提和</button>
+            <button class="btn outline" id="resign" data-quiet="结束" title="认输并结束本局" data-quiet-title="结束本次协作">认输</button>
             <button class="btn outline" id="leave">退出</button>
           </div>
         </div>
@@ -95,6 +118,7 @@
           <i data-icon="history"></i>
           <h2>操作记录</h2>
           <span id="total">0</span>
+          <button id="notation" title="切换坐标和中文棋谱" aria-pressed="false">坐标</button>
           <button class="icon-btn" id="copy-log" title="复制操作记录" aria-label="复制操作记录" disabled><i data-icon="copy"></i></button>
         </div>
         <div class="log-columns"><span data-quiet="序号">回合</span><span><i class="dot red"></i><span data-quiet="一组">先手</span></span><span><i class="dot black"></i><span data-quiet="二组">后手</span></span></div>
@@ -117,7 +141,7 @@
         </div>
         <label class="auto" title="切到其他窗口或标签页后，显示任务清单">
           <i data-icon="shield"></i><span data-quiet="失焦时切换视图">切换窗口时自动隐藏</span>
-          <input type="checkbox" id="auto" role="switch">
+          <input type="checkbox" class="switch" id="auto" role="switch" checked>
         </label>
       </section>
     </aside>
@@ -131,6 +155,7 @@
         <span class="divider"></span>
         <button class="tool" id="filter" aria-pressed="false"><i data-icon="filter"></i>未完成</button>
         <span id="task-count"></span>
+        <label class="task-search"><i data-icon="search"></i><input id="task-query" type="search" aria-label="搜索任务" placeholder="搜索任务、模块或负责人" maxlength="60" autocomplete="off"></label>
       </div>
       <div class="cover-scroll"><table id="tasks" aria-label="任务清单"></table></div>
       <footer class="sheet-foot">
@@ -143,7 +168,6 @@
   </main>
 
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-  <div id="toast" role="status" hidden></div>
   <noscript>需要启用 JavaScript 才能使用本页。</noscript>
 </body>
 </html>

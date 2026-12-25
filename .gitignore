@@ -6,4 +6,6 @@
 *.test
 *.log
 *.zip
+*.dpapi
+*.private
 .DS_Store

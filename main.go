@@ -18,7 +18,12 @@ import (
 	"time"
 
 	"xiangqi/internal/server"
+	"xiangqi/internal/update"
 )
+
+// Set by the portable release build only. Source checkouts must never be
+// replaced with an upstream binary merely because someone ran go build.
+var channel = "local"
 
 //go:generate windres --codepage=65001 --target=pe-x86-64 -i packaging/app.rc -o resource_windows_amd64.syso
 //go:embed web
@@ -79,7 +84,13 @@ func main() {
 	addr := flag.String("addr", ":9128", "监听地址，如 127.0.0.1:9128 仅本机访问")
 	open := flag.Bool("open", runtime.GOOS == "windows", "启动后打开默认浏览器")
 	dev := flag.Bool("dev", false, "开发时从 web 目录加载页面")
+	autoUpdate := flag.Bool("update", true, "Windows 正式版自动检查并安装更新，下次启动生效")
+	version := flag.Bool("version", false, "显示版本并退出")
 	flag.Parse()
+	if *version {
+		fmt.Printf("轻表 v%s (%s)\n", update.Version, channel)
+		return
+	}
 	listener, err := net.Listen("tcp4", *addr)
 	if err != nil {
 		if *addr != ":9128" {
@@ -103,6 +114,9 @@ func main() {
 	}
 	app := server.New(web, addresses)
 	defer app.Close()
+	updater := update.New(channel == "stable" && !*dev, *autoUpdate)
+	defer updater.Close()
+	app.Updates = updater
 	httpd := &http.Server{
 		Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 28 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384,
@@ -110,7 +124,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt)
 	go func() { <-stop; _ = httpd.Close() }()
-	fmt.Printf("\n  轻表  ·  协作服务\n\n  本机      %s\n", local)
+	fmt.Printf("\n  轻表  ·  协作服务  v%s\n\n  本机      %s\n", update.Version, local)
 	for _, a := range addresses {
 		fmt.Printf("  局域网    %s  (%s)\n", a.URL, a.Name)
 	}

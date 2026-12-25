@@ -41,6 +41,8 @@ type toss struct {
 	at   time.Time
 }
 
+const tomatoDelay = 2500 * time.Millisecond
+
 type snapshot struct {
 	Room         string         `json:"room"`
 	Mode         string         `json:"mode"`
@@ -63,6 +65,7 @@ type snapshot struct {
 	Event        string         `json:"event"`
 	Sequence     uint64         `json:"sequence"`
 	Tomatoes     []toss         `json:"tomatoes,omitempty"`
+	TomatoWaitMS int64          `json:"tomatoWaitMs,omitempty"`
 }
 
 type problem struct {
@@ -134,6 +137,11 @@ func (r *room) view(side chess.Side) *snapshot {
 		History: slices.Clone(g.Moves), Result: g.Result, Winner: g.Winner.String(),
 		Request: r.request, Undo: r.undoCount(side), Event: r.event,
 		Sequence: r.sequence,
+	}
+	// Send a duration for this seat only. A refreshed tab does not share
+	// the server's clock and should not re-enable a reaction prematurely.
+	if left := tomatoDelay - time.Since(r.throws[seatIndex(side)].at); left > 0 {
+		v.TomatoWaitMS = (left + time.Millisecond - 1).Milliseconds()
 	}
 	for _, t := range r.throws {
 		if t.ID > 0 && time.Since(t.at) < 2*time.Second {
@@ -277,7 +285,7 @@ func (r *room) tomato(side chess.Side) *problem {
 		own, other = other, own
 	}
 	now := time.Now()
-	if now.Sub(r.throws[idx].at) < 2500*time.Millisecond {
+	if now.Sub(r.throws[idx].at) < tomatoDelay {
 		return &problem{http.StatusTooManyRequests, "稍等一下再丢"}
 	}
 	board := r.game.Position.String()
@@ -364,6 +372,7 @@ func (r *room) act(c command, side chess.Side) *problem {
 			r.first = -r.first
 			r.game = chess.New()
 			r.away = [2]bool{}
+			r.throws = [2]toss{}
 		case "draw":
 			g.Finish(0, "agreed")
 		}
@@ -393,6 +402,7 @@ func (r *room) act(c command, side chess.Side) *problem {
 				r.first = chess.Black
 			}
 			r.game = chess.New()
+			r.throws = [2]toss{}
 		}
 	case "undo":
 		n := r.undoCount(side)

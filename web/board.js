@@ -1,19 +1,11 @@
-const names = {
-  K: '帅', A: '仕', B: '相', N: '马', R: '车', C: '炮', P: '兵',
-  k: '将', a: '士', b: '象', n: '马', r: '车', c: '炮', p: '卒',
-}
-export const column = x => 'ABCDEFGHI'[x]
-export const coordinate = i => column(i % 9) + (1 + Math.floor(i / 9))
-const sideOf = piece => piece === '.' ? '' : piece === piece.toUpperCase() ? 'red' : 'black'
-export const label = (piece, encoded) => encoded
-  ? piece.toUpperCase() + (sideOf(piece) === 'red' ? '1' : '2')
-  : names[piece]
+import {column, coordinate, sideOf, label} from './notation.js'
 
 export class Board {
-  constructor(root, move, hint) {
+  constructor(root, move, hint, onSelect) {
     this.root = root
     this.move = move
     this.hint = hint
+    this.onSelect = onSelect
     this.selected = -1
     this.cursor = 54
     this.cells = []
@@ -56,15 +48,17 @@ export class Board {
 
   index(i) { return this.flipped ? 89 - i : i }
 
-  update(state, flipped, encoded) {
+  update(state, flipped, encoded, pending) {
     const prev = this.state
     if (!prev || prev.room !== state.room || prev.side !== state.side) {
       this.cursor = state.side === 'red' ? 54 : 35
     }
-    if (!prev || state.version !== prev.version || prev.room !== state.room || flipped !== this.flipped) {
+    if (!prev || state.version !== prev.version || prev.room !== state.room ||
+        state.review !== prev.review || flipped !== this.flipped || pending !== this.pendingMove) {
       this.stopDrag()
       this.selected = -1
     }
+    this.pendingMove = pending
     this.state = state
     this.flipped = flipped
     this.encoded = encoded
@@ -92,19 +86,24 @@ export class Board {
       const side = sideOf(piece)
       const classes = ['cell']
       if (display >= 36 && display < 45) classes.push('river')
-      if (side === state?.side && state?.legal.length) classes.push('own')
+      if (!this.pendingMove && side === state?.side && state?.legal.length) classes.push('own')
       if (last?.from === i) classes.push('last-from')
       if (last?.to === i) classes.push('last-to')
       if (i === this.selected) classes.push('selected')
+      if (i === this.pendingMove?.from || i === this.pendingMove?.to) classes.push('proposed')
       if (options.has(i)) classes.push('valid')
       if (state?.check && piece === (state.turn === 'red' ? 'K' : 'k')) classes.push('check')
-      el.className = classes.join(' ')
-      el.dataset.square = i
-      el.tabIndex = i === this.cursor ? 0 : -1
-      el.setAttribute('aria-selected', String(i === this.selected))
-      const title = occupied ? (side === 'red' ? '红' : '黑') + names[piece] : '空'
-      el.setAttribute('aria-label', coordinate(i) + ' ' + title + (options.has(i) ? ' 可移入' : ''))
+      const css = classes.join(' ')
+      if (el.className !== css) el.className = css
+      if (el.dataset.square !== String(i)) el.dataset.square = i
+      const tab = i === this.cursor ? 0 : -1
+      if (el.tabIndex !== tab) el.tabIndex = tab
+      const selected = String(i === this.selected)
+      if (el.getAttribute('aria-selected') !== selected) el.setAttribute('aria-selected',selected)
       const text = occupied ? label(piece,this.encoded) : ''
+      const title = !occupied ? '空' : this.encoded ? text : (side === 'red' ? '红' : '黑')+text
+      const aria = coordinate(i)+' '+title+(options.has(i) ? ' 可移入' : '')
+      if (el.getAttribute('aria-label') !== aria) el.setAttribute('aria-label',aria)
       if (el.textContent !== text || (occupied && !el.firstElementChild?.classList.contains(side))) {
         el.replaceChildren()
         if (occupied) {
@@ -115,10 +114,12 @@ export class Board {
         }
       }
     })
+    if (state) this.onSelect(this.selected,options.size)
   }
 
   click(i) {
     const s = this.state
+    if (s?.review || this.pendingMove) return
     if (!s || s.closed || s.result || s.request) return
     if (!s.ready) return this.hint('等待对方加入房间')
     if (s.turn !== s.side) return this.hint(s.mode === 'ai' ? '正在计算，请稍候' : '请等待对方操作')
@@ -134,14 +135,14 @@ export class Board {
     } else if (sideOf(s.board[i]) === s.side) {
       if (!s.legal.some(m => m.from === i)) {
         this.selected = -1
-        this.hint(s.check ? '需要先解除将军' : '这个位置暂时不能移动')
+        this.hint(s.check && !this.encoded ? '需要先解除将军' : '这个位置暂时不能移动')
       } else {
         this.selected = i
       }
     } else if (this.selected !== -1) {
       this.selected = -1
     } else if (s.board[i] !== '.') {
-      this.hint(s.side === 'red' ? '请先选红色项' : '请先选深色项')
+      this.hint(this.encoded ? '请先选择'+(s.side === 'red' ? '一' : '二')+'组' : s.side === 'red' ? '请先选红色项' : '请先选深色项')
     }
     this.render()
   }

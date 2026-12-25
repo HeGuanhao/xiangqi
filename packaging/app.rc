@@ -1,8 +1,8 @@
 // Optional Windows resources for the standalone executable.
 1 ICON "packaging/sheet.ico"
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 FILEOS 0x40004L
 FILETYPE 0x1L
 BEGIN
@@ -11,9 +11,9 @@ BEGIN
     BLOCK "080404B0"
     BEGIN
       VALUE "FileDescription", "轻表 · 局域网协作服务\0"
-      VALUE "FileVersion", "1.1.0\0"
+      VALUE "FileVersion", "1.2.0\0"
       VALUE "ProductName", "轻表\0"
-      VALUE "ProductVersion", "1.1.0\0"
+      VALUE "ProductVersion", "1.2.0\0"
     END
   END
   BLOCK "VarFileInfo"

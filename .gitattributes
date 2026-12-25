@@ -3,3 +3,13 @@
 *.js text eol=lf
 *.css text eol=lf
 *.html text eol=lf
+*.svg text eol=lf
+*.md text eol=lf
+*.mjs text eol=lf
+*.ps1 text eol=lf
+*.rc text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+*.syso binary
+*.ico binary
+*.png binary

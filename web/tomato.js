@@ -63,12 +63,27 @@ function burst(grid, x, y, size) {
 }
 
 export function clearEffects() {
-  document.querySelectorAll('.effect').forEach(el => el.remove())
+  document.querySelectorAll('.effect').forEach(el => {
+    el.getAnimations().forEach(a => a.cancel())
+    el.remove()
+  })
+  document.querySelectorAll('.cell.marked').forEach(cell => {
+    clearTimeout(cell.markTimer)
+    cell.classList.remove('marked')
+  })
 }
 
-export function throwTomato({from, to}) {
+export function throwTomato({from, to}, animated) {
   if (document.hidden || document.body.classList.contains('covered')) return
   const grid = document.querySelector('#grid')
+  if (!animated || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // A sheet-style comment corner, with no movement or animation frames.
+    const cell = grid.querySelector('[data-square="' + to + '"]')
+    cell.classList.add('marked')
+    clearTimeout(cell.markTimer)
+    cell.markTimer = setTimeout(() => cell.classList.remove('marked'),1800)
+    return
+  }
   const bounds = grid.getBoundingClientRect()
   const point = i => {
     const r = grid.querySelector('[data-square="' + i + '"]').getBoundingClientRect()
@@ -77,10 +92,6 @@ export function throwTomato({from, to}) {
   const a = point(from), b = point(to)
   const size = Math.max(19, Math.min(31, a.size * .65))
   const tomato = layer(grid, size, fruit)
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    animate(tomato, [{transform: place(b.x,b.y), opacity: 1}, {transform: place(b.x,b.y), opacity: 0}], 500)
-    return
-  }
   const distance = Math.hypot(b.x-a.x,b.y-a.y)
   const bend = (b.x > a.x ? -1 : 1) * Math.min(bounds.width * .15, distance * .34)
   const lift = Math.min(bounds.height * .21, (a.y+b.y)*.35, distance*.45)

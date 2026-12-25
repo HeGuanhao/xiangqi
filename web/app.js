@@ -1,22 +1,29 @@
 import {fillIcons, icon} from './icons.js'
-import {Board, coordinate, label} from './board.js'
+import {Board} from './board.js'
+import {coordinate, coordinates, label, notation, parseMove} from './notation.js'
+import {MoveLog} from './history.js'
+import {initPrivacy, covered, option, save} from './privacy.js'
 import {Session} from './session.js'
-import {initTasks} from './tasks.js'
-import {$, dialog, message, help, confirmAction, invite, share, copy} from './dialogs.js'
+import {initTasks, addTaskColumns} from './tasks.js'
+import {$, dialog, message, help, confirmAction, invite, share} from './dialogs.js'
 import {clearEffects, throwTomato} from './tomato.js'
 
 fillIcons()
 initTasks()
 const body = document.body
-const option = key => localStorage.getItem(key) === '1'
-const save = (key,value) => localStorage.setItem(key,value ? '1' : '0')
 const group = (selector,fn) => document.querySelectorAll(selector).forEach(fn)
 const press = (el,value) => el.setAttribute('aria-pressed',String(value))
 const sideName = side => side === 'red' ? '先手' : '后手'
 const storedLevel = () => localStorage.getItem('level') || 'medium'
 const game = new Session(update, sync, expired)
-const board = new Board($('#grid'),move => send('move',{move}),message)
+const board = new Board($('#grid'),chooseMove,message,selection)
+const log = new MoveLog(updateBoard)
+const input = $('#expression')
+let pending = null
+let deferredInvite
 let reversed = false
+const wide = matchMedia('(min-width: 940px)')
+let schedule = false
 let encoded = option('codes')
 let compact = option('compact')
 let cooldown = 0
@@ -28,11 +35,12 @@ function sync(connected) {
   online = connected
   $('#sync').classList.toggle('off',!connected)
   $('#sync').innerHTML = connected ? icon('cloud')+'已同步' : icon('offline')+'重新连接中'
-  if (game.state) status(game.state)
+  if (game.state && !covered()) status(game.state)
 }
 
 function expired() {
   sessionStorage.removeItem('room')
+  clearEntry()
   game.state = null
   sync(false)
   message('原房间已失效，正在重新连接',true)
@@ -53,14 +61,18 @@ function update(s,prev) {
   const fresh = !prev || s.room !== prev.room
   if (fresh || s.side !== prev.side) {
     reversed = s.side === 'black'
-    cooldown = 0
     clearEffects()
   }
+  syncCooldown(s.tomatoWaitMs)
   if (s.mode === 'ai') localStorage.setItem('level',s.level)
+  if (fresh || s.version !== prev.version) clearEntry()
+  // Continue receiving snapshots behind the task sheet, without touching
+  // the board, opening dialogs or replaying missed effects on return.
+  if (covered()) return
   if (fresh || s.version !== prev.version) {
     if (prev?.request && s.event === 'decline' && prev.request.by === s.side) message('请求已取消或被婉拒')
     if (prev?.request && s.event === 'accept' && !s.result) {
-      message(prev.request.kind === 'undo' ? '已撤回' : '新一局已开始，双方已换边')
+      message(prev.request.kind === 'undo' ? '已撤回' : encoded ? '已交换分组' : '新一局已开始，双方已换边')
     }
     if (!fresh && !prev.ready && s.ready) {
       if (dialog.open && dialog.dataset.kind === 'share') dialog.close()
@@ -72,34 +84,46 @@ function update(s,prev) {
     // A presence update must not clear selection or interrupt a drag.
     status(s)
   }
-  if (!fresh && !s.result && s.side === prev.side && !dialog.open && s.opponentAway !== prev.opponentAway) {
-    message(s.opponentAway ? '对方暂时离开，请稍候' : '对方回来了')
-  }
-  if (!fresh && s.sequence > prev.sequence) {
+  if (!fresh && !dialog.open && !log.reviewing && s.sequence > prev.sequence) {
     for (const t of s.tomatoes || []) {
-      if (t.id > prev.sequence) throwTomato(t)
+      if (t.id > prev.sequence) throwTomato(t,!encoded && option('effects'))
     }
   }
 }
 
 function render(s) {
   const pair = s.mode === 'lan'
+  const view = log.update(s,encoded,!!pending)
+  const locked = log.reviewing || !!pending
   body.classList.toggle('coded',encoded)
   group('[data-quiet]',el => {
     el.dataset.normal ||= el.textContent
     el.textContent = encoded ? el.dataset.quiet : el.dataset.normal
   })
-  board.update(s,reversed,encoded)
+  group('[data-quiet-title]',el => {
+    el.dataset.normalTitle ||= el.title
+    el.title = encoded ? el.dataset.quietTitle : el.dataset.normalTitle
+  })
+  board.update(view,reversed,encoded,pending)
   press($('#codes'),encoded)
   press($('#flip'),reversed !== (s.side === 'black'))
-  $('#undo').disabled = !s.undo || Boolean(s.request)
-  $('#reset').disabled = Boolean(s.request) || !s.ready || s.closed
-  $('#tomato').disabled = !s.ready || s.closed || Date.now()<cooldown
+  $('#undo').disabled = locked || !s.undo || Boolean(s.request)
+  $('#reset').disabled = locked || Boolean(s.request) || !s.ready || s.closed
+  const tomato = $('#tomato')
+  updateTomatoButton()
+  const hint = encoded ? '标记' : '丢番茄'
+  if (tomato.getAttribute('aria-label') !== hint) {
+    tomato.setAttribute('aria-label',hint)
+    tomato.title = hint+'（T）'
+    tomato.innerHTML = icon(encoded ? 'flag' : 'tomato')+'<span>'+hint+'</span>'
+  }
+  $('#invite').disabled = locked && (!pair || s.closed)
   $('#invite').innerHTML = pair && !s.closed ? icon('people')+'<span>房间信息</span>' : icon('invite')+'<span>邀请协作</span>'
   $('#invite').setAttribute('aria-label',pair && !s.closed ? '房间信息' : '邀请协作')
   group('[data-mode]',el => press(el, el.dataset.mode === s.mode))
   group('[data-level]',el => press(el, el.dataset.level === s.level))
   group('[data-side]',el => press(el, el.dataset.side === s.side))
+  group('[data-mode],[data-level],[data-side],#leave',el => { el.disabled = locked })
   $('#solo').hidden = pair
   $('#pair').hidden = !pair
   if (pair) {
@@ -107,11 +131,11 @@ function render(s) {
     $('#room-id').disabled = s.closed
     const seat = encoded ? (s.side === 'red' ? '一组' : '二组') : '我方'+sideName(s.side)
     $('#seat').innerHTML = '<i class="dot '+s.side+'"></i>'+seat
-    $('#draw').disabled = $('#resign').disabled = !s.ready || Boolean(s.request || s.result)
+    $('#draw').disabled = $('#resign').disabled = locked || !s.ready || Boolean(s.request || s.result)
   }
   status(s)
-  historyRows(s.history)
   notice(s)
+  body.classList.remove('loading')
 }
 
 function status(s) {
@@ -142,6 +166,14 @@ function status(s) {
   }
   const round = s.result ? Math.ceil(s.history.length/2) : Math.floor(s.history.length/2)+1
   let detail = !s.ready ? '' : encoded ? s.history.length+' 条记录' : '第 '+Math.max(1,round)+' 回合'
+  if (online && log.reviewing) {
+    detail = text
+    text = '只读回看'
+    style = 'wait'
+  } else if (online && pending) {
+    text = '待确认'
+    style = 'warn'
+  }
   if (online && (s.away || s.opponentAway)) {
     detail = text
     text = s.opponentAway ? (s.away ? '双方暂离' : '对方暂离，请稍候') : '已通知对方'
@@ -153,23 +185,6 @@ function status(s) {
 }
 
 const outcome = s => !s.winner ? '和棋' : s.winner === s.side ? '你赢了' : '对方获胜'
-const coords = m => coordinate(m.from)+'→'+coordinate(m.to)
-function historyRows(moves) {
-  $('#total').textContent = moves.length
-  $('#empty').hidden = Boolean(moves.length)
-  $('#copy-log').disabled = !moves.length
-  const rows = $('#log-rows')
-  function item(m,side) {
-    if (!m) return '<div></div>'
-    return '<div><b class="'+side+'">'+label(m.piece,encoded)+'</b><span class="coord">'+coords(m)+'</span></div>'
-  }
-  const html = []
-  for (let i=0; i<moves.length; i+=2) {
-    html.push('<div class="log-row"><span>'+(1+i/2)+'</span>'+item(moves[i],'red')+item(moves[i+1],'black')+'</div>')
-  }
-  rows.innerHTML = html.join('')
-  rows.scrollTop = rows.scrollHeight
-}
 
 function notice(s) {
   const area = $('#notice')
@@ -182,9 +197,14 @@ function notice(s) {
     actions.push(el)
   }
   let text
-  if (s.request) {
+  if (log.reviewing) {
+    if (s.request) {
+      text = '有待确认的请求'
+      add('回到最新',() => log.seek(s.history.length),true)
+    }
+  } else if (s.request) {
     const {kind,count,by} = s.request
-    const what = {undo:'撤回 '+count+' 步', reset:'换边重开', draw:'和棋'}[kind]
+    const what = {undo:'撤回 '+count+' 步',reset:encoded ? '交换分组' : '换边重开',draw:encoded ? '协商结束' : '和棋'}[kind]
     if (by === s.side) {
       text = '已申请'+what+'，等待对方确认'
       add('取消请求',() => send('decline'))
@@ -199,9 +219,10 @@ function notice(s) {
     text = result[s.result]
     if (s.result === 'resigned') text = (s.side === s.winner ? '对方' : '我方')+'认输'
     if (s.winner) text = outcome(s)+' · '+text
-    if (!s.closed) add(s.mode === 'lan' ? '换边再来' : '再来一局',() => reset(),true)
+    if (encoded) text = s.closed ? '对方已离开' : '本次已结束'
+    if (!s.closed) add(encoded ? '重新开始' : s.mode === 'lan' ? '换边再来' : '再来一局',() => reset(),true)
     else {
-      add('返回人机',() => solo())
+      add(encoded ? '返回单人' : '返回人机',() => solo())
       add('新建房间',() => openLAN(),true)
     }
   } else if (!s.ready) {
@@ -219,7 +240,7 @@ function notice(s) {
 
 function updateBoard() {
   clearEffects()
-  if (game.state) render(game.state)
+  if (game.state && !covered()) render(game.state)
 }
 
 function setCompact(value) {
@@ -228,19 +249,89 @@ function setCompact(value) {
   press($('#compact'),compact)
   $('#compact').innerHTML = compact ? icon('large')+'展开' : icon('small')+'紧凑'
   $('#compact').title = compact ? '展开视图（M）' : '紧凑视图（M）'
-  save('compact',compact)
   updateBoard()
 }
 
-function cover(value) {
-  if (dialog.open) dialog.close()
-  $('#toast').hidden = true
-  board.stopDrag()
-  clearEffects()
-  body.classList.toggle('covered',value)
-  sessionStorage.setItem('covered',value ? '1' : '0')
-  window.scrollTo(0,0)
-  if (!value) $('#log-rows').scrollTop = $('#log-rows').scrollHeight
+function clearEntry() {
+  input.value = ''
+  input.removeAttribute('aria-invalid')
+  pending = null
+}
+
+function selection(selected, count) {
+  const s = board.state
+  const last = s.history.at(-1)
+  const at = pending?.from ?? (selected >= 0 ? selected : last?.to)
+  $('#address-box').textContent = at === undefined ? 'A1:I10' : coordinate(at)
+  $('#pending').hidden = !pending
+  if (pending) {
+    const text = encoded ? '' : notation(s.board,pending)+' · '
+    $('#pending-label').textContent = text+coordinates(pending)
+  }
+  input.disabled = !!pending || !!s.review || !s.legal.length
+  $('#entry button').disabled = input.disabled || !input.value.trim()
+  const example = encoded ? '输入坐标，如 H8 E8' : '输入 H8 E8 或 炮二平五'
+  let hint = selected >= 0 ? '输入终点坐标' : example
+  input.title = hint+'（/）'
+  if (document.activeElement !== input) {
+    if (selected >= 0) hint = label(s.board[selected],encoded)+' · '+count+' 个可选位置'
+    else if (last) hint = log.describe(s.history.length-1)
+    else if (input.disabled) hint = '等待更新'
+    else hint = '输入起止坐标，如 H8 E8'
+  }
+  input.placeholder = hint
+}
+
+function chooseMove(move) {
+  if (!game.state || pending || log.reviewing || covered()) return
+  if (game.busy || !online) return message('正在同步，请稍后再试')
+  clearEntry()
+  if (option('confirmMove')) {
+    pending = move
+    updateBoard()
+    $('#send-move').focus({preventScroll:true})
+  } else send('move',{move})
+}
+
+$('#cancel-move').onclick = () => { clearEntry(); updateBoard() }
+$('#send-move').onclick = () => {
+  if (!pending || game.busy || !online || covered()) return
+  const move = pending
+  clearEntry()
+  updateBoard()
+  send('move',{move})
+}
+input.oninput = () => {
+  input.removeAttribute('aria-invalid')
+  $('#entry button').disabled = !input.value.trim()
+}
+input.onfocus = () => { input.placeholder = input.title.replace('（/）','') }
+input.onblur = () => {
+  if (board.state) selection(board.selected,board.state.legal.filter(m => m.from === board.selected).length)
+}
+$('#entry').onsubmit = e => {
+  e.preventDefault()
+  if (input.disabled || !game.state || !input.value.trim()) return
+  const move = parseMove(game.state,input.value,board.selected)
+  if (!move) {
+    input.setAttribute('aria-invalid','true')
+    input.select()
+    return message('当前走法无效，请检查起点和终点',true)
+  }
+  input.blur()
+  chooseMove(move)
+}
+
+function applyLayout() {
+  const enabled = option('schedule')
+  schedule = wide.matches && enabled
+  if (schedule && !$('.task-columns')) addTaskColumns($('#grid'))
+  body.classList.toggle('schedule',schedule)
+  press($('#schedule'),schedule)
+  // Preserve the discreet alphabet on narrow windows and after zooming in.
+  encoded = enabled || option('codes')
+  clearEntry()
+  setCompact(!schedule && option('compact'))
 }
 
 function reset(side) {
@@ -263,7 +354,7 @@ function solo() {
   const s = game.state
   if (s?.mode === 'ai') return
   const start = () => send('create',{mode:'ai',level:storedLevel(),side:'red'})
-  if (s?.ready && !s.result) confirmAction('退出房间','退出将结束当前对局并返回人机模式。','退出房间',start,true)
+  if (s?.ready && !s.result) confirmAction('退出房间',encoded ? '退出将结束本次协作并返回单人模式。' : '退出将结束当前对局并返回人机模式。','退出房间',start,true)
   else start()
 }
 
@@ -279,27 +370,68 @@ function openLAN() {
   else invite(s,enterRoom)
 }
 
-function toss() {
-  if (!game.state || game.busy || Date.now()<cooldown) return
-  cooldown = Date.now()+2500
-  const button = $('#tomato')
-  button.classList.add('cooling')
-  button.disabled = true
-  send('tomato')
-  setTimeout(() => {
-    button.classList.remove('cooling')
-    button.disabled = !game.state?.ready || game.state.closed || Date.now()<cooldown
-  },2550)
+function promptInvite(code,error) {
+  if (covered()) deferredInvite = {code,error}
+  else invite(game.state,enterRoom,code,error)
 }
 
-group('[data-cover]',el => el.onclick = () => cover(true))
-$('#restore').onclick = () => cover(false)
-$('#auto').checked = option('auto')
-$('#auto').onchange = e => save('auto',e.currentTarget.checked)
+function updateTomatoButton() {
+  const button = $('#tomato')
+  button.classList.toggle('cooling',!!cooldown)
+  button.disabled = !!cooldown || log.reviewing || !!pending || !game.state?.ready || game.state.closed
+}
+
+function syncCooldown(ms) {
+  if (!cooldown && !ms) return
+  clearTimeout(cooldown)
+  cooldown = ms ? setTimeout(() => syncCooldown(0),ms) : 0
+  if (!covered()) updateTomatoButton()
+}
+
+async function toss() {
+  if (!game.state || game.busy || cooldown) return
+  $('#tomato').disabled = true
+  if (!await send('tomato')) updateTomatoButton()
+}
+
+initPrivacy(() => {
+  board.stopDrag()
+  board.selected = -1
+  clearEffects()
+  clearEntry()
+},() => {
+  updateBoard()
+  if (deferredInvite) {
+    promptInvite(deferredInvite.code,deferredInvite.error)
+    deferredInvite = null
+  }
+})
 $('#help').onclick = help
 $('#flip').onclick = () => { reversed = !reversed; updateBoard() }
-$('#codes').onclick = () => { encoded = !encoded; save('codes',encoded); updateBoard() }
-$('#compact').onclick = () => setCompact(!compact)
+$('#schedule').onclick = () => {
+  if (!wide.matches) return
+  save('schedule',!schedule)
+  applyLayout()
+}
+wide.addEventListener('change',() => {
+  if (schedule || option('schedule')) applyLayout()
+})
+$('#codes').onclick = () => {
+  save('codes',!encoded)
+  save('schedule',false)
+  applyLayout()
+}
+$('#compact').onclick = () => {
+  if (schedule) {
+    save('schedule',false)
+    save('codes',true)
+    save('compact',true)
+    applyLayout()
+  } else {
+    save('compact',!compact)
+    setCompact(!compact)
+  }
+}
 $('#tomato').onclick = toss
 $('#away').onclick = async () => {
   if (!game.state) return
@@ -312,13 +444,10 @@ $('#reset').onclick = () => reset()
 $('#undo').onclick = () => send('undo')
 $('#invite').onclick = $('#room-id').onclick = openLAN
 $('#draw').onclick = () => send('draw')
-$('#resign').onclick = () => confirmAction('确认认输','认输后本局将结束，对方获胜。','认输',() => send('resign'),true)
+$('#resign').onclick = () => confirmAction(encoded ? '确认结束' : '确认认输',
+  encoded ? '本次操作将结束协作，结果记为对方胜出。' : '认输后本局将结束，对方获胜。',
+  encoded ? '结束' : '认输',() => send('resign'),true)
 $('#leave').onclick = solo
-$('#copy-log').onclick = () => {
-  const text = game.state.history.map((m,i) =>
-    (i+1)+'\t'+(i%2 ? '后手' : '先手')+'\t'+label(m.piece,encoded)+'\t'+coords(m)).join('\n')
-  copy(text,'操作记录')
-}
 group('[data-mode]',el => el.onclick = el.dataset.mode === 'ai' ? solo : openLAN)
 group('[data-level]',el => {
   el.onclick = () => {
@@ -330,18 +459,19 @@ group('[data-side]',el => {
 })
 
 window.addEventListener('keydown', e => {
-  if (e.repeat || e.isComposing) return
-  if (e.key === 'Escape') {
+  if (e.repeat || e.isComposing || covered() || dialog.open || e.altKey || !game.state) return
+  if (e.target.matches?.('input:not([type="checkbox"]),textarea,select,[contenteditable]')) return
+  const key = e.key.toLowerCase()
+  if (key === '/' && !e.ctrlKey && !e.metaKey && !input.disabled) {
     e.preventDefault()
-    cover(!body.classList.contains('covered'))
+    input.focus()
+    input.select()
     return
   }
-  if (body.classList.contains('covered') || dialog.open || e.altKey || !game.state) return
-  const key = e.key.toLowerCase()
   const id = (e.ctrlKey || e.metaKey)
     ? (key === 'z' && !e.shiftKey ? 'undo' : '')
-    : ({c:'codes',f:'flip',m:'compact',t:'tomato','?':'help'})[key]
-  if (id) {
+    : ({c:'codes',f:'flip',m:'compact',q:'schedule',t:'tomato','?':'help','[':'prev',']':'next',home:'first',end:'last'})[key]
+  if (id && !(pending && ['first','prev','next','last'].includes(id))) {
     e.preventDefault()
     $('#'+id).click()
   }
@@ -349,7 +479,6 @@ window.addEventListener('keydown', e => {
 function onBlur() {
   board.stopDrag()
   clearEffects()
-  if ($('#auto').checked) cover(true)
 }
 window.addEventListener('blur',onBlur)
 document.addEventListener('visibilitychange',() => {
@@ -361,7 +490,7 @@ window.addEventListener('offline',() => sync(false))
 window.addEventListener('hashchange',() => {
   const code = location.hash.match(/^#(\d{6})$/)?.[1]
   if (!code || !game.state) return
-  if (code !== game.state.room) invite(game.state,enterRoom,code)
+  if (code !== game.state.room) promptInvite(code)
   history.replaceState(null,'',location.pathname)
 })
 
@@ -385,7 +514,7 @@ async function boot() {
       catch (e) { if (!e.status) throw e; error = e.message }
     }
     if (!game.state) await game.send('create',{mode:'ai',side:'red',level:storedLevel()})
-    if (code && game.state.room !== code) invite(game.state,enterRoom,code,error)
+    if (code && game.state.room !== code) promptInvite(code,error)
     if (code) history.replaceState(null,'',location.pathname)
   } catch (e) {
     message(e.message,true)
@@ -393,6 +522,5 @@ async function boot() {
   }
 }
 
-setCompact(compact)
-if (sessionStorage.getItem('covered') === '1') cover(true)
+applyLayout()
 boot()

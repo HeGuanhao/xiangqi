@@ -24,15 +24,60 @@ function date(offset) {
   return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n => String(n).padStart(2,'0')).join('/')
 }
 
+// The optional wide layout puts ten sample tasks alongside the ten ranks.
+// Keep these columns outside .cell so they never accept clicks or drags.
+export function addTaskColumns(grid) {
+  const items = data.filter(row => row[5] < 100)
+  const labels = ['任务名称','模块','负责人','截止日期','进度','状态']
+  grid.querySelectorAll('.grid-row').forEach((row,i) => {
+    const [name,area,owner,,end,pct] = items[i-1] || []
+    const cells = i ? [name,area,owner,date(end),pct+'%',pct ? '进行中' : '未开始'] : labels
+    const columns = document.createElement('div')
+    columns.className = 'task-columns'
+    for (const value of cells) {
+      const cell = document.createElement('span')
+      cell.textContent = value
+      columns.append(cell)
+    }
+    row.firstElementChild.after(columns)
+  })
+}
+
 export function initTasks() {
   const filter = document.querySelector('#filter')
+  const query = document.querySelector('#task-query')
+  const table = document.querySelector('#tasks')
+  const collate = new Intl.Collator('zh-CN',{numeric:true})
+  let sort = 0, direction = 1
+  const header = table.createTHead().insertRow()
+  const body = table.createTBody()
+  columns.forEach((text,i) => {
+    const th = document.createElement('th')
+    th.scope = 'col'
+    const btn = document.createElement('button')
+    btn.textContent = text
+    btn.title = '按'+text+'排序'
+    btn.onclick = () => {
+      direction = sort === i ? -direction : 1
+      sort = i
+      render()
+    }
+    th.append(btn)
+    header.append(th)
+  })
   let rows
   function render() {
     const open = filter.getAttribute('aria-pressed') === 'true'
+    const term = query.value.trim().toLowerCase()
     rows = data.map(([name,area,owner,a,b,pct],i) => [
       i+1,name,area,owner,date(a),date(b),pct+'%',pct === 100 ? '已完成' : pct ? '进行中' : '未开始',
-    ]).filter(row => !open || row[7] !== '已完成')
-    const body = rows.map(row => {
+    ]).filter(row => (!open || row[7] !== '已完成') && row.slice(1,4).some(v => v.toLowerCase().includes(term)))
+    rows.sort((a,b) => direction*collate.compare(a[sort],b[sort]))
+    for (const cell of header.cells) {
+      if (cell.cellIndex === sort) cell.setAttribute('aria-sort',direction === 1 ? 'ascending' : 'descending')
+      else cell.removeAttribute('aria-sort')
+    }
+    body.innerHTML = rows.map(row => {
       const cells = row.map((value,i) => {
         if (i === 6) value = '<progress max="100" value="'+parseInt(value,10)+'"></progress>'+value
         if (i === 7) {
@@ -42,11 +87,11 @@ export function initTasks() {
         return '<td>'+value+'</td>'
       })
       return '<tr>'+cells.join('')+'</tr>'
-    })
-    document.querySelector('#tasks').innerHTML = '<thead><tr><th>'+columns.join('</th><th>')+
-      '</th></tr></thead><tbody>'+body.join('')+'</tbody>'
+    }).join('') || '<tr><td colspan="8" class="no-results">没有符合条件的任务</td></tr>'
     document.querySelector('#task-count').textContent = '共 '+rows.length+' 条'
+    document.querySelector('#export').disabled = !rows.length
   }
+  query.oninput = render
   filter.onclick = () => {
     filter.setAttribute('aria-pressed',String(filter.getAttribute('aria-pressed') !== 'true'))
     render()
