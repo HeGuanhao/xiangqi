@@ -1,4 +1,4 @@
-// Package update verifies and installs the portable Windows release of 轻表.
+// Package update verifies and installs the portable Windows release of 象棋.
 package update
 
 import (
@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	Version      = "1.2.0"
+	Version      = "1.3.0"
 	Project      = "HeGuanhao/xiangqi"
 	Platform     = "windows-amd64"
 	Asset        = "xiangqi.exe"

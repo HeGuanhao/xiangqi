@@ -67,6 +67,27 @@ func action(s snapshot, kind string) command {
 	return command{Action: kind, Room: s.Room, Version: s.Version, Seen: s.Sequence}
 }
 
+func TestDesktopExitWarning(t *testing.T) {
+	s := New(fstest.MapFS{}, nil)
+	defer s.Close()
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	a, b := client{t, ts.URL, alice}, client{t, ts.URL, bob}
+	host := a.call(command{Action: "create", Mode: "lan", Side: "red"}, 200)
+	if s.ActiveLAN() {
+		t.Fatal("unoccupied room should not block closing")
+	}
+	guest := b.call(action(host, "join"), 200)
+	guest = b.call(action(guest, "away"), 200)
+	if !s.ActiveLAN() {
+		t.Fatal("a temporarily absent player is still in the game")
+	}
+	b.call(action(guest, "resign"), 200)
+	if s.ActiveLAN() {
+		t.Fatal("finished game should not block closing")
+	}
+}
+
 func TestAwayAndReturn(t *testing.T) {
 	a, b, c := players(t)
 	solo := a.call(command{Action: "create", Mode: "ai", Side: "red", Level: chess.Medium}, 200)

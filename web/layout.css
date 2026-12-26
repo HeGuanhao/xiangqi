@@ -22,7 +22,17 @@ body:not(.coded) #tomato:hover:not(:disabled) { background: #fff1ee; color: #bc4
   padding-left: 12px; border-left: 1px solid var(--line); pointer-events: none;
 }
 #toast.error { color: var(--red); }
-.document:has(#toast:not([hidden])) #sync { display: none; }
+.document:has(#toast:not([hidden])) #sync, .document:has(#toast:not([hidden])) #update-badge { display: none; }
+@media (max-width: 1080px) {
+  #audio-toggle { width: 32px; padding: 0; }
+  #audio-toggle span { display: none; }
+  .actions { gap: 6px; }
+  #sync { display: none; }
+}
+@media (max-width: 740px) {
+  #update-badge { display: none; }
+  .topbar .logo.play-only { width: 26px; height: 26px; }
+}
 #schedule { padding: 0 8px; }
 #schedule[aria-pressed="true"] { color: var(--green); background: #eef7f3; }
 .task-columns { display: none; }
@@ -231,6 +241,10 @@ body.covered #sync { visibility: hidden; }
   #away:not([hidden]) ~ #invite .icon { display: block; }
 }
 @media (max-width: 355px) {
+  .topbar:has(#away:not([hidden])) .logo.play-only { display: none; }
+  .actions { gap: 2px; }
+  .sound-row, .sound-row label { gap: 7px; }
+  .samples { gap: 4px; }
   #away .icon { display: none; }
   #away { padding: 0 6px; }
   .topbar { padding: 0 9px; }
@@ -286,7 +300,8 @@ body.compact:not(.covered) { --bar: 48px; --toolbar: 38px; --formula: 31px; --fo
   #entry label { display: none; }
   #cancel-move { padding: 0 6px; }
   #send-move .icon { display: none; }
-  .toolbar #compact { font-size: 0; gap: 0; }
+  .toolbar #compact { font-size: 0; gap: 0; min-width: 24px; }
+  .toolbar #compact .icon { flex-shrink: 0; }
   .toolbar .tool { padding: 0 3px; }
   .tabs .icon { display: none; }
   .tab { padding: 0 6px; }

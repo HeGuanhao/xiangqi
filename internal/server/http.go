@@ -36,6 +36,18 @@ func New(web fs.FS, addresses []Address) *Server {
 
 func (s *Server) Close() { s.hub.close() }
 
+// Closing the desktop window also stops rooms hosted for other players.
+func (s *Server) ActiveLAN() bool {
+	s.hub.mu.Lock()
+	defer s.hub.mu.Unlock()
+	for _, r := range s.hub.rooms {
+		if r.mode == "lan" && r.ready() && !r.closed && r.game.Result == "" {
+			return true
+		}
+	}
+	return false
+}
+
 func respond(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -77,6 +89,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		case strings.HasSuffix(r.URL.Path, ".css"):
 			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		case strings.HasSuffix(r.URL.Path, ".wav"):
+			w.Header().Set("Content-Type", "audio/wav")
 		}
 		s.files.ServeHTTP(w, r)
 	}

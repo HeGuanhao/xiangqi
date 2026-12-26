@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>项目排期表 · 轻表</title>
-  <link rel="icon" type="image/svg+xml" href="/sheet.svg">
+  <title>象棋</title>
+  <link id="favicon" rel="icon" type="image/svg+xml" href="/xiangqi.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/layout.css">
   <script type="module" src="/app.js"></script>
@@ -13,19 +13,23 @@
 <body class="loading">
   <header class="topbar">
     <div class="document">
-      <img class="logo" src="/sheet.svg" width="30" height="34" alt="">
-      <h1>项目排期表</h1>
+      <img class="logo play-only" src="/xiangqi.svg" width="32" height="32" alt="">
+      <img class="logo cover-only" src="/sheet.svg" width="30" height="34" alt="">
+      <h1 class="play-only">象棋</h1>
+      <h1 class="cover-only">项目排期表</h1>
+      <button class="play-only" id="update-badge" title="版本与更新" aria-label="版本与更新" hidden></button>
       <span id="sync" role="status"><i data-icon="cloud"></i>连接中</span>
       <span id="toast" role="status" hidden></span>
     </div>
     <div class="actions play-only">
+      <button id="audio-toggle" class="btn" aria-label="静音" title="静音（S）"></button>
       <button id="settings" class="icon-btn" title="视图设置" aria-label="视图设置"><i data-icon="sliders"></i></button>
       <button id="help" class="icon-btn" title="使用帮助（?）" aria-label="使用帮助"><i data-icon="help"></i></button>
       <span class="divider"></span>
       <button class="btn" id="schedule" title="并排显示任务与代号（Q）" aria-pressed="false"><i data-icon="columns"></i>并排视图<kbd>Q</kbd></button>
       <button class="btn hide-btn" data-cover title="切换到任务清单（Esc）" aria-label="快速隐藏（Esc）"><i data-icon="hide"></i><span>任务清单</span><kbd>Esc</kbd></button>
       <button id="away" class="btn outline" title="通知对方稍等一下" aria-pressed="false" hidden><i data-icon="coffee"></i><span>离开一下</span></button>
-      <button id="invite" class="btn primary"><i data-icon="invite"></i><span>邀请协作</span></button>
+      <button id="invite" class="btn primary"><i data-icon="invite"></i><span>邀请对弈</span></button>
     </div>
     <div class="actions cover-only">
       <button class="btn" id="export"><i data-icon="download"></i>导出</button>
@@ -63,10 +67,10 @@
           <button id="send-move" title="确认（Enter）"><i data-icon="check"></i>确认</button>
         </div>
       </div>
-      <div id="grid" role="grid" aria-label="排期明细，方向键选择，回车移动"></div>
+      <div id="grid" role="grid" aria-label="象棋棋盘，方向键选择，回车移动"></div>
       <footer class="sheet-foot">
         <div class="tabs">
-          <span class="tab active"><i data-icon="grid"></i>排期明细</span>
+          <span class="tab active"><i data-icon="grid"></i><span data-quiet="排期明细">棋盘</span></span>
           <button class="tab" data-cover><i data-icon="list"></i>任务清单</button>
         </div>
         <div class="turn" role="status" aria-live="polite">
@@ -116,7 +120,7 @@
       <section class="panel log">
         <div class="log-heading">
           <i data-icon="history"></i>
-          <h2>操作记录</h2>
+          <h2 data-quiet="操作记录">对局记录</h2>
           <span id="total">0</span>
           <button id="notation" title="切换坐标和中文棋谱" aria-pressed="false">坐标</button>
           <button class="icon-btn" id="copy-log" title="复制操作记录" aria-label="复制操作记录" disabled><i data-icon="copy"></i></button>
@@ -136,7 +140,7 @@
                 <path d="M65 46v7l5 3" stroke="#46987f" stroke-width="2"/>
               </g>
             </svg>
-            <span>暂无操作记录</span>
+            <span data-quiet="暂无操作记录">暂无对局记录</span>
           </div>
         </div>
         <label class="auto" title="切到其他窗口或标签页后，显示任务清单">

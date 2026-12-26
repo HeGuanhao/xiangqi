@@ -21,6 +21,22 @@ type receipt struct {
 	Release Manifest
 }
 
+// RestartTarget is used only by the desktop window. The path is fixed when
+// the EXE starts. The browser cannot supply a command, arguments or a path.
+func (m *Manager) RestartTarget() (string, error) {
+	m.mu.Lock()
+	installed, work := m.installed, m.work
+	m.mu.Unlock()
+	if installed == nil || installed.verify(work.key) != nil {
+		return "", ErrIntegrity
+	}
+	hash, err := fileDigest(work.target)
+	if err != nil || hash != installed.SHA256 {
+		return "", ErrIntegrity
+	}
+	return work.target, nil
+}
+
 func unchanged(path string, original os.FileInfo) bool {
 	info, err := os.Lstat(path)
 	return err == nil && info.Mode().IsRegular() && os.SameFile(info, original) && info.Size() == original.Size() && info.ModTime() == original.ModTime()

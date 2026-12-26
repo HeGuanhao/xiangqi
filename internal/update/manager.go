@@ -19,6 +19,7 @@ type Status struct {
 	Phase   string   `json:"phase"`
 	Version string   `json:"version"`
 	Latest  string   `json:"latest,omitempty"`
+	Size    int64    `json:"size,omitempty"`
 	Notes   []string `json:"notes"`
 	Percent int      `json:"percent,omitempty"`
 	Message string   `json:"message,omitempty"`
@@ -30,13 +31,14 @@ type engine struct {
 }
 
 type Manager struct {
-	mu     sync.Mutex
-	status Status
-	last   time.Time
-	work   engine
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	mu        sync.Mutex
+	status    Status
+	last      time.Time
+	work      engine
+	installed *Manifest
+	ctx       context.Context
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup
 }
 
 // Only deliberately marked portable releases can replace their own EXE. A
@@ -89,7 +91,11 @@ func (m *Manager) Check() {
 			m.status.Percent = progress
 			if manifest != nil {
 				m.status.Latest = manifest.Version
+				m.status.Size = manifest.Size
 				m.status.Notes = manifest.Notes
+				if phase == "installed" {
+					m.installed = manifest
+				}
 			}
 		})
 		if err == nil {

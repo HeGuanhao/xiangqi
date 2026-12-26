@@ -2,4 +2,8 @@
 
 package main
 
-func browserOpened() {}
+import "log"
+
+func browserOpened()          {}
+func prepareConsole()         {}
+func reportFailure(err error) { log.Print(err) }

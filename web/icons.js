@@ -1,5 +1,7 @@
 // The toolbar and the cover use the same small, locally drawn line icons.
 const paths = {
+  speaker: '<path d="M3 9v6h4l5 4V5L7 9zM16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>',
+  muted: '<path d="M3 9v6h4l5 4V5L7 9zM16.5 9.5l5 5m0-5-5 5"/>',
   columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M13 9v11"/>',
   sliders: '<path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
   first: '<path d="M6 5v14m12-13-7 6 7 6"/>',

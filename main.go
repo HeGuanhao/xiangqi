@@ -1,4 +1,4 @@
-// 轻表 · 无需外部服务的局域网中国象棋。
+// 象棋 · 无需外部服务的局域网中国象棋。
 package main
 
 import (
@@ -81,25 +81,34 @@ func openBrowser(url string) {
 }
 
 func main() {
+	if err := run(); err != nil {
+		reportFailure(err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	addr := flag.String("addr", ":9128", "监听地址，如 127.0.0.1:9128 仅本机访问")
-	open := flag.Bool("open", runtime.GOOS == "windows", "启动后打开默认浏览器")
+	open := flag.Bool("open", runtime.GOOS == "windows", "启动后打开对局窗口，false 仅运行服务")
+	browser := flag.Bool("browser", false, "使用默认浏览器代替桌面窗口")
 	dev := flag.Bool("dev", false, "开发时从 web 目录加载页面")
 	autoUpdate := flag.Bool("update", true, "Windows 正式版自动检查并安装更新，下次启动生效")
 	version := flag.Bool("version", false, "显示版本并退出")
 	flag.Parse()
 	if *version {
-		fmt.Printf("轻表 v%s (%s)\n", update.Version, channel)
-		return
+		prepareConsole()
+		fmt.Printf("象棋 v%s (%s)\n", update.Version, channel)
+		return nil
 	}
 	listener, err := net.Listen("tcp4", *addr)
 	if err != nil {
 		if *addr != ":9128" {
-			log.Fatal("无法启动，请检查监听地址和端口：", err)
+			return fmt.Errorf("无法启动，请检查监听地址和端口。%w", err)
 		}
 		// Let a second copy run on a free port without disturbing the first.
 		listener, err = net.Listen("tcp4", ":0")
 		if err != nil {
-			log.Fatal("无法启动：", err)
+			return fmt.Errorf("无法启动。%w", err)
 		}
 	}
 	bind, port, _ := net.SplitHostPort(listener.Addr().String())
@@ -121,10 +130,31 @@ func main() {
 		Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 28 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384,
 	}
+	done := make(chan error, 1)
+	go func() { done <- httpd.Serve(listener) }()
+	defer httpd.Close()
+	if *open && !*browser && !*dev {
+		if handled, restart := runDesktop(local, updater, app.ActiveLAN); handled {
+			if restart == "" {
+				return nil
+			}
+			// Free the original port before launching the verified replacement.
+			// Keep the same arguments so local preferences retain their origin.
+			if err := httpd.Close(); err != nil {
+				return err
+			}
+			updater.Close()
+			if err := exec.Command(restart, os.Args[1:]...).Start(); err != nil {
+				return fmt.Errorf("重启失败，请手动打开新版象棋。%w", err)
+			}
+			return nil
+		}
+	}
+	prepareConsole()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt)
-	go func() { <-stop; _ = httpd.Close() }()
-	fmt.Printf("\n  轻表  ·  协作服务  v%s\n\n  本机      %s\n", update.Version, local)
+	defer signal.Stop(stop)
+	fmt.Printf("\n  象棋  v%s\n\n  本机      %s\n", update.Version, local)
 	for _, a := range addresses {
 		fmt.Printf("  局域网    %s  (%s)\n", a.URL, a.Name)
 	}
@@ -132,7 +162,13 @@ func main() {
 	if *open {
 		go openBrowser(local)
 	}
-	if err := httpd.Serve(listener); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
+	select {
+	case <-stop:
+		return nil
+	case err := <-done:
+		if err != http.ErrServerClosed {
+			return err
+		}
+		return nil
 	}
 }

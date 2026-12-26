@@ -76,6 +76,7 @@ export function help() {
     ['隐藏 / 恢复','Esc'],['丢番茄','T'],['代号显示','C'],['紧凑视图','M'],
     ['翻转视角','F'],['撤回','Ctrl','Z'],['选格','↑','↓','←','→'],['选中 / 移动','Enter'],
     ['输入走法','/'],['前后回看','[',']'],['回到开局','Home'],['回到最新','End'],
+    ['静音 / 恢复','S'],['并排视图','Q'],
   ]
   const keys = items.map(([name,...codes]) => '<div><dt>'+name+'</dt><dd>'+
     codes.map(k => '<kbd>'+k+'</kbd>').join('')+'</dd></div>').join('')
@@ -86,7 +87,8 @@ export function help() {
       <p>点击操作记录或用公式栏右侧箭头回看，点「坐标」可切换中文棋谱。回看只读，点「回到最新」继续。</p>
       <p>代号 K、A、B、N、R、C、P 分别表示将帅、士、象、马、车、炮、兵卒。数字 1 是先手，2 是后手。</p>
       <p>宽屏按 Q 切换并排视图。左侧是示例任务，右侧可用代号操作。再按 Q 恢复之前的布局。</p>
-      <p>点「邀请协作」创建局域网房间，发送链接给同一网络的伙伴。刷新当前标签页可以续局。主机退出后本次数据清空。</p>
+      <p>点击右上角邀请按钮创建局域网房间，发送链接给同一网络的伙伴。刷新当前标签页可以续局。主机退出后本次数据清空。</p>
+      <p>按 S 或点顶部的扬声器切换静音。可在视图设置中试听落子、吃子、将军和将死。切窗或隐藏后立即静音。</p>
       <p>双人对局时点「离开一下」通知对方稍候。点「我回来了」或走一步即可恢复。暂离期间不锁定棋盘。</p>
       <p>丢番茄会标记对方刚移动的棋子，开局标记将帅。默认没有动画，可在视图设置中开启。</p>
       <p>按 Esc 或点「任务清单」立即切换。切走窗口时默认也会隐藏，仍会同步。再按 Esc 或点「排期明细」恢复。</p>
@@ -98,7 +100,7 @@ export function invite(state, submit, initial = '', error = '') {
   const quiet = document.body.classList.contains('coded')
   const warning = state?.mode === 'ai' && state?.history.length && !state.result
     ? '<p class="dialog-note"><b>创建或加入后将结束当前'+(quiet ? '单人任务' : '人机对局')+'。</b></p>' : ''
-  if (!show('invite','局域网协作','people',`
+  if (!show('invite',quiet ? '局域网协作' : '局域网对弈','people',`
     <div class="segments">
       <button id="create-tab" aria-pressed="true">创建房间</button>
       <button id="join-tab" aria-pressed="false">加入房间</button>
@@ -160,7 +162,7 @@ export function invite(state, submit, initial = '', error = '') {
 
 export async function share(state) {
   const {room,ready} = state
-  if (!show('share',ready ? '房间信息' : '邀请协作','invite',`
+  if (!show('share',ready ? '房间信息' : document.body.classList.contains('coded') ? '邀请协作' : '邀请对弈','invite',`
     <div class="code-group">
       <span>房间号</span>
       <button id="share-code" title="复制房间号">`+room+icon('copy')+`</button>

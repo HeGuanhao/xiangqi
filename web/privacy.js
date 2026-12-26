@@ -6,7 +6,12 @@ export const covered = () => body.classList.contains('covered')
 export const option = (key,fallback = false) => (localStorage.getItem(key) ?? (fallback ? '1' : '0')) === '1'
 export const save = (key,value) => localStorage.setItem(key,value ? '1' : '0')
 
-export function initPrivacy(onCover, onRestore) {
+export function initPrivacy(onCover, onRestore, sound) {
+  function title(hidden) {
+    document.title = hidden ? '项目排期表' : '象棋'
+    $('#favicon').href = hidden ? '/sheet.svg' : '/xiangqi.svg'
+    window.chrome?.webview?.postMessage(hidden ? 'cover' : 'board')
+  }
   const auto = $('#auto')
   auto.checked = option('auto',true)
   let leave = option('mouseLeave')
@@ -28,6 +33,7 @@ export function initPrivacy(onCover, onRestore) {
   function cover() {
     if (covered()) return
     body.classList.add('covered')
+    title(true)
     clearTimeout(timer)
     timer = null
     if (dialog.open) dialog.close()
@@ -38,6 +44,7 @@ export function initPrivacy(onCover, onRestore) {
   }
   function restore() {
     body.classList.remove('covered')
+    title(false)
     sessionStorage.setItem('covered','0')
     onRestore()
     window.scrollTo(0,0)
@@ -79,6 +86,7 @@ export function initPrivacy(onCover, onRestore) {
     const toggle = (id,text) => '<label class="preference">'+text+
       '<input type="checkbox" role="switch" class="switch" id="'+id+'"></label>'
     if (!show('preferences','视图设置','sliders',`
+      <section id="sound-options"></section>
       <p class="preference-title">自动切到任务清单</p>
       `+toggle('start-switch','打开页面时先显示清单')+
       toggle('blur-switch','切换窗口或标签页')+
@@ -98,6 +106,7 @@ export function initPrivacy(onCover, onRestore) {
       <div class="dialog-actions"><button class="btn" id="more-help">使用帮助</button>
       <button class="btn" id="updates" hidden>版本与更新</button>
       <button class="btn primary" data-close>完成</button></div>`)) return
+    sound.settings($('#sound-options'))
     const connect = (id, key, value, changed) => {
       const input = $('#'+id)
       input.checked = value
@@ -128,5 +137,6 @@ export function initPrivacy(onCover, onRestore) {
 
   // HTML starts masked, so even a slow module load can't flash a game.
   if (option('startCovered') || sessionStorage.getItem('covered') === '1' || (document.hidden && auto.checked)) cover()
+  else title(false)
   activity()
 }

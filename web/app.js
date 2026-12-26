@@ -7,10 +7,13 @@ import {Session} from './session.js'
 import {initTasks, addTaskColumns} from './tasks.js'
 import {$, dialog, message, help, confirmAction, invite, share} from './dialogs.js'
 import {clearEffects, throwTomato} from './tomato.js'
+import {createSound, cueForMove} from './sound.js'
+import {initUpdates} from './update.js'
 
 fillIcons()
 initTasks()
 const body = document.body
+const sound = createSound($('#audio-toggle'), text => message(text,true))
 const group = (selector,fn) => document.querySelectorAll(selector).forEach(fn)
 const press = (el,value) => el.setAttribute('aria-pressed',String(value))
 const sideName = side => side === 'red' ? '先手' : '后手'
@@ -69,6 +72,7 @@ function update(s,prev) {
   // Continue receiving snapshots behind the task sheet, without touching
   // the board, opening dialogs or replaying missed effects on return.
   if (covered()) return
+  if (!dialog.open && !log.reviewing) sound.play(cueForMove(s,prev))
   if (fresh || s.version !== prev.version) {
     if (prev?.request && s.event === 'decline' && prev.request.by === s.side) message('请求已取消或被婉拒')
     if (prev?.request && s.event === 'accept' && !s.result) {
@@ -118,8 +122,9 @@ function render(s) {
     tomato.innerHTML = icon(encoded ? 'flag' : 'tomato')+'<span>'+hint+'</span>'
   }
   $('#invite').disabled = locked && (!pair || s.closed)
-  $('#invite').innerHTML = pair && !s.closed ? icon('people')+'<span>房间信息</span>' : icon('invite')+'<span>邀请协作</span>'
-  $('#invite').setAttribute('aria-label',pair && !s.closed ? '房间信息' : '邀请协作')
+  const inviteLabel = pair && !s.closed ? '房间信息' : encoded ? '邀请协作' : '邀请对弈'
+  $('#invite').innerHTML = icon(pair && !s.closed ? 'people' : 'invite')+'<span>'+inviteLabel+'</span>'
+  $('#invite').setAttribute('aria-label',inviteLabel)
   group('[data-mode]',el => press(el, el.dataset.mode === s.mode))
   group('[data-level]',el => press(el, el.dataset.level === s.level))
   group('[data-side]',el => press(el, el.dataset.side === s.side))
@@ -395,6 +400,7 @@ async function toss() {
 }
 
 initPrivacy(() => {
+  sound.stop()
   board.stopDrag()
   board.selected = -1
   clearEffects()
@@ -405,7 +411,8 @@ initPrivacy(() => {
     promptInvite(deferredInvite.code,deferredInvite.error)
     deferredInvite = null
   }
-})
+},sound)
+initUpdates()
 $('#help').onclick = help
 $('#flip').onclick = () => { reversed = !reversed; updateBoard() }
 $('#schedule').onclick = () => {
@@ -470,7 +477,7 @@ window.addEventListener('keydown', e => {
   }
   const id = (e.ctrlKey || e.metaKey)
     ? (key === 'z' && !e.shiftKey ? 'undo' : '')
-    : ({c:'codes',f:'flip',m:'compact',q:'schedule',t:'tomato','?':'help','[':'prev',']':'next',home:'first',end:'last'})[key]
+    : ({c:'codes',f:'flip',m:'compact',q:'schedule',t:'tomato',s:'audio-toggle','?':'help','[':'prev',']':'next',home:'first',end:'last'})[key]
   if (id && !(pending && ['first','prev','next','last'].includes(id))) {
     e.preventDefault()
     $('#'+id).click()

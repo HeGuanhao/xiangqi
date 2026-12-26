@@ -43,6 +43,37 @@ func localEngine(t *testing.T, path string, manifest Manifest, key ed25519.Publi
 
 func ignoreStatus(string, *Manifest, int) {}
 
+func TestVerifiedRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "象棋.exe")
+	next := executableForTest(t)
+	manifest, key := signed(t, next, "1.4.0")
+	put(t, path, []byte("previous build"))
+	manager := New(false, false)
+	defer manager.Close()
+	manager.work = localEngine(t, path, manifest, key, next)
+	wantRefusal := func() {
+		t.Helper()
+		if target, err := manager.RestartTarget(); !errors.Is(err, ErrIntegrity) || target != "" {
+			t.Fatalf("unexpected restart: %q, %v", target, err)
+		}
+	}
+	wantRefusal()
+	manager.Check()
+	manager.wg.Wait()
+	if s := manager.Status(); s.Phase != "installed" || s.Size != int64(len(next)) || s.Latest != manifest.Version {
+		t.Fatalf("install status: %+v", s)
+	}
+	if target, err := manager.RestartTarget(); err != nil || target != path {
+		t.Fatalf("verified restart: %q, %v", target, err)
+	}
+	manager.installed.Version = "1.4.1"
+	wantRefusal()
+	manager.installed.Version = manifest.Version
+	next[len(next)-1] ^= 1
+	put(t, path, next)
+	wantRefusal()
+}
+
 func TestManualProxySettings(t *testing.T) {
 	for _, tc := range []struct{ settings, bypass, want string }{
 		{"127.0.0.1:8888", "", "http://127.0.0.1:8888"},
@@ -158,7 +189,7 @@ func TestRunningExecutable(t *testing.T) {
 		fmt.Println("still running")
 		return
 	}
-	path := filepath.Join(t.TempDir(), "轻表 测试.exe")
+	path := filepath.Join(t.TempDir(), "象棋 测试.exe")
 	old := executableForTest(t)
 	next := append(bytes.Clone(old), []byte("test release")...)
 	put(t, path, old)

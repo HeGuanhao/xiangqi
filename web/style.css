@@ -88,6 +88,20 @@ kbd {
 }
 .document { gap: 11px; }
 .logo { width: 29px; height: 33px; }
+.logo.play-only { width: 32px; height: 32px; }
+#audio-toggle { font-size: 13px; padding: 0 7px; gap: 6px; }
+#audio-toggle[aria-pressed="false"] { color: #697585; }
+#audio-toggle[aria-pressed="true"] .icon { color: var(--green); }
+#update-badge {
+  font: 12px/1.3 var(--mono); color: #607182; padding: 4px 7px;
+  background: #f5f7f9; border: 1px solid #e7ebee; border-radius: 5px;
+}
+#update-badge:hover, #update-badge[data-phase="installed"],
+#update-badge[data-phase="installing"], #update-badge[data-phase="downloading"] {
+  color: var(--green); background: var(--mint); border-color: #d5ebe1;
+}
+#update-badge[data-phase="failed"] { color: #895c2e; border-color: #efdfc1; }
+#update-badge[data-phase="failed"]::after { content: "·"; font: bold 16px/12px sans-serif; }
 #sync { gap: 5px; color: var(--muted); font-size: 12px; margin-left: 5px; }
 #sync.off { color: #ad7023; }
 #sync .icon { width: 17px; height: 17px; }
@@ -328,13 +342,24 @@ input.switch:checked::after { transform: translateX(14px); }
 .preference-title { font-size: 13px; font-weight: 600; color: var(--green); margin: 16px 0 4px; padding: 12px 0 0; border-top: 1px solid var(--line); }
 .dialog-title+.preference-title { margin-top: 0; padding: 0; border: none; }
 .preference-hint { font-size: 12px; color: #6f7d8c; margin-top: 4px; }
+.sound-row, .sound-row label, .samples { display: flex; align-items: center; gap: 12px; }
+.sound-row label { white-space: nowrap; color: var(--body); cursor: pointer; }
+#volume { accent-color: var(--accent); padding: 0; border: 0; flex: 1; min-width: 42px; height: 28px; }
+#volume-value { min-width: 4ch; text-align: right; font: 13px var(--mono); color: var(--body); }
+.samples { margin-top: 8px; font-size: 12px; color: #637184; gap: 7px; }
+.samples span { margin-right: 5px; }
+.samples button { border: 1px solid var(--line); border-radius: 5px; height: 28px; flex: 1; }
+.samples button:is(:hover,:focus-visible):enabled { border-color: #add3c5; color: var(--green); background: #f4faf7; }
 #more-help, #back-settings { margin-right: auto; padding: 0; }
 #updates, #more-help, #back-settings { min-width: 0; padding: 0 4px; }
 .version-line { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 5px; }
 #version { font-size: 17px; font-weight: 600; }
 #update-state { color: var(--green); font-size: 13px; }
 #update-progress { width: 100%; height: 6px; accent-color: var(--green); margin: 12px 0 0; }
-#release-notes ul { font-size: 13px; line-height: 1.7; color: var(--body); padding-left: 18px; margin: 8px 0 0; }
+#release-notes ul {
+  font-size: 13px; line-height: 1.7; color: var(--body); padding-left: 18px; margin: 8px 0 0;
+  max-height: max(96px, 90svh - 325px); overflow-y: auto; overflow-wrap: anywhere;
+}
 #release-notes li + li { margin-top: 5px; }
 @media (max-width: 390px) {
   dialog[data-kind="updates"] .btn, dialog[data-kind="preferences"] .btn { min-width: 0; padding: 0 6px; font-size: 13px; }

@@ -28,8 +28,8 @@ import (
 )
 
 const (
-	exeName     = "轻表.exe"
-	archiveName = "轻表-Windows.zip"
+	exeName     = "象棋.exe"
+	archiveName = "象棋-Windows.zip"
 	zipAsset    = "xiangqi-windows-amd64.zip"
 )
 
@@ -38,7 +38,7 @@ func main() {
 	initKey := flag.Bool("init", false, "首次创建独立的 Windows 账户加密密钥并显示公钥")
 	pub := flag.Bool("public", false, "仅显示本机发布公钥")
 	sign := flag.Bool("sign", false, "在 release 子目录生成公开发行文件")
-	dir := flag.String("dir", "dist", "已编译的轻表.exe 所在目录")
+	dir := flag.String("dir", "dist", "已编译的象棋.exe 所在目录")
 	flag.Parse()
 	if *initKey || *pub {
 		key, err := signingKey(*initKey)
@@ -52,7 +52,7 @@ func main() {
 	if err := packageFiles(*dir, *sign); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("轻表 v%s 已打包到 %s\n", update.Version, *dir)
+	fmt.Printf("象棋 v%s 已打包到 %s\n", update.Version, *dir)
 }
 
 func packageFiles(dir string, sign bool) error {
@@ -142,7 +142,7 @@ func makeArchive(exe, dest string) (err error) {
 			err = e
 		}
 	}()
-	files := []string{exe, "README.md", "internal/update/CHANGELOG.md"}
+	files := []string{exe, "README.md", "internal/update/CHANGELOG.md", "web/third-party.txt"}
 	doc, err := filepath.Glob("docs/*.png")
 	if err != nil {
 		return err
