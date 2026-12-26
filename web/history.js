@@ -8,6 +8,8 @@ export class MoveLog {
     this.chinese = localStorage.getItem('notation') === '1'
     this.rows = $('#log-rows')
     this.redraw = redraw
+    // The height can change when the odds chart opens or the window shrinks.
+    new ResizeObserver(() => this.keepVisible()).observe(this.rows)
     $('#first').onclick = () => this.seek(0)
     $('#prev').onclick = () => this.seek(this.index-1)
     $('#next').onclick = () => this.seek(this.index+1)
@@ -118,6 +120,11 @@ export class MoveLog {
       return
     }
     item.setAttribute('aria-current','step')
+    this.keepVisible(item)
+  }
+
+  keepVisible(item = this.rows.querySelector('[aria-current]')) {
+    if (!item || !this.rows.clientHeight) return
     // Only scroll this small list, never the page (especially on a phone).
     const row = item.parentNode
     if (row.offsetTop < this.rows.scrollTop) this.rows.scrollTop = row.offsetTop

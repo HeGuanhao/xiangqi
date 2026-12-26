@@ -1,8 +1,25 @@
 # 象棋
 
-在一块简洁的方格棋盘上下中国象棋。可以和低、中、高三档电脑练习，也可以邀请同一局域网的朋友用电脑或手机加入。不用注册，断网也能下棋。
+在简洁的方格棋盘上下中国象棋。可以挑战低、中、高三档电脑，也可以邀请同一局域网的朋友用电脑或手机加入。每次落子后都能看局势变化，点一下就能回看关键手。不用注册，断网也能下棋。
 
-**[下载 Windows x64 单文件 EXE](https://github.com/HeGuanhao/xiangqi/releases/latest/download/xiangqi.exe)** · [下载含图文说明的 ZIP](https://github.com/HeGuanhao/xiangqi/releases/latest/download/xiangqi-windows-amd64.zip) · [版本与校验值](https://github.com/HeGuanhao/xiangqi/releases/latest) · [更新记录](internal/update/CHANGELOG.md)
+**[下载 Windows x64 单文件 EXE](https://github.com/HeGuanhao/xiangqi/releases/latest/download/xiangqi.exe)** · [下载含视频和图文说明的 ZIP](https://github.com/HeGuanhao/xiangqi/releases/latest/download/xiangqi-windows-amd64.zip) · [版本与校验值](https://github.com/HeGuanhao/xiangqi/releases/latest) · [更新记录](internal/update/CHANGELOG.md)
+
+## 36 秒学会对弈
+
+[![对局实录节选，红炮走中路、丢番茄、红兵吃卒、回看胜率变化与快捷切换视图](docs/demo.gif)](https://github.com/HeGuanhao/xiangqi/releases/download/v1.4.0/xiangqi-demo.mp4)
+
+**[下载完整演示 MP4](https://github.com/HeGuanhao/xiangqi/releases/download/v1.4.0/xiangqi-demo.mp4)** · [仓库内的视频文件](docs/demo.mp4) · [AI 胜率与走势](#ai-胜率与走势)
+
+上方动图是静音节选。完整视频带中文字幕和游戏音效，在 ZIP 中可直接打开 `docs/demo.mp4`。
+
+| 视频进度 | 跟着操作 |
+|---|---|
+| 00:00 | 点「邀请对弈」创建房间，把邀请链接发给朋友 |
+| 00:05 | 点红炮，再点绿色落点。按 `T` 丢番茄，按 `/` 输入「马二进三」 |
+| 00:15 | 用「离开一下」通知对方稍候 |
+| 00:18 | 看红兵吃卒后的走势，点「最大变化」回看，再点「对比前一手」 |
+| 00:26 | 按 `End` 回到最新，点胜率旁的问号核对实战统计 |
+| 00:31 | 按 `Q` 并排查看，按 `Esc` 在棋盘和任务清单之间切换 |
 
 ## 双击启动
 
@@ -10,7 +27,12 @@
 2. Windows x64 版直接打开独立对局窗口。默认你执红先走，右侧选难度和先后手。点选棋子后点绿色标记，或直接拖动棋子。第 5、6 行之间是河界。
 3. 点右上角「邀请对弈」即可开房。**关闭窗口会停止本机服务并清空房间和对局**，仍有两人对弈时会先询问。
 
+<details>
+<summary>查看初始棋盘和人机难度设置</summary>
+
 ![象棋桌面版的方格棋盘、版本号、扬声器、邀请入口和难度选择](docs/board.png)
+
+</details>
 
 ## 音效与静音
 
@@ -104,6 +126,27 @@ Windows 正式版每次启动都会在后台检查一次 GitHub Releases。有�
 
 ![点击对局记录回看历史局面，右上角可以回到最新](docs/review.png)
 
+## AI 胜率与走势
+
+每次落子后，右侧的绿色曲线会更新。**先看走势，再看概率。** 红胜计 1 分，和棋计 0.5 分，黑胜计 0 分。曲线越高，红方预期得分越高，翻转棋盘也保持红方视角。
+
+- 点或拖动曲线可以回看，点「最大变化」跳到波动最大的一手，再点「对比前一手」看变化前的棋局。按 `End` 回到最新。
+- 「大师参考」显示模型根据公开大师棋谱估计的红胜、和棋和黑胜概率。点问号可以对照同一概率区间在独立测试中的实际胜率。**前 20 手信息很少，快棋中容易高估和棋。** 模型没有计入玩家水平、剩余时间或人机难度。
+- 点标题可以收起并记住偏好。代号、并排、紧凑及任务清单视图会隐藏面板。双人对局由房主设备计算，双方看到相同的估计，回看互不影响。
+
+![局域网第 44 手，右侧显示红方预期得分走势、最大变化和胜和负概率](docs/odds.png)
+
+**想知道七成胜率有多准？** 把 ZIP 解压后，双击 [docs/odds-report.html](docs/odds-report.html)，可以离线切换大师对局和网络快棋，按手数或胜率区间查看实际结果。报告只含汇总统计。
+
+<details>
+<summary>查看胜率依据和真实对照截图</summary>
+
+下图中，红胜估计为 78%。独立测试里，同一概率区间内的 1,417 次预测有 1,030 次获胜。多次预测可能来自同一局。详见[验证方法、样本来源和局限](docs/odds.md)。
+
+![问号中的数据来源、概率分档和独立测试实测胜率](docs/odds-sample.png)
+
+</details>
+
 ## 快捷键
 
 | 按键 | 功能 |
@@ -146,13 +189,13 @@ Windows x64 默认启动独立窗口。其他平台请在浏览器打开终端�
 go test ./...
 go vet ./...
 # 前端测试需 Node.js 22.12 或更高版本
-node --test tests/notation.test.mjs tests/sound.test.mjs
+node --test tests/notation.test.mjs tests/sound.test.mjs tests/chances.test.mjs
 ```
 
-测试覆盖走法、房间状态、中文记谱、复盘、音效选择和音频文件。Windows 测试还会在临时目录里检查签名、运行中换版、回滚、重启与访问权限，不连接正式更新源。
+测试覆盖走法、房间状态、中文记谱、复盘、胜率时间线、音效选择和音频文件。Windows 测试还会在临时目录里检查签名、运行中换版、回滚、重启与访问权限，不连接正式更新源。
 
 ### 维护者发布
 
 1. 同步修改 `internal/update/manifest.go` 中的 `Version`、`packaging/app.rc` 和 [更新记录](internal/update/CHANGELOG.md)，新版本放在最上方。使用已安装 `windres` 的 Windows x64 环境。
-2. 运行 `.\build.ps1 -GenerateResources -SignUpdate`，提交生成的 `resource_windows_amd64.syso` 和源码。将 `dist\release` 内的 `xiangqi.exe`、`xiangqi-windows-amd64.zip`、`xiangqi-update.json` 和 `SHA256SUMS.txt` 一起上传至同版本的 GitHub 正式 Release，标签使用 `v主版本.次版本.修订号`。先在草稿中检查附件齐全再公开。
+2. 运行 `.\build.ps1 -GenerateResources -SignUpdate`，提交生成的 `resource_windows_amd64.syso` 和源码。将 `dist\release` 内的 `xiangqi.exe`、`xiangqi-windows-amd64.zip`、`xiangqi-demo.mp4`、`xiangqi-update.json` 和 `SHA256SUMS.txt` 一起上传至同版本的 GitHub 正式 Release，标签使用 `v主版本.次版本.修订号`。先在草稿中检查附件齐全再公开。
 3. `-SignUpdate` 只使用当前 Windows 账户保管的发布密钥。务必保留密钥和对应的解密环境。私钥不进入 Git、EXE、ZIP 或发布附件。自建发布渠道时请修改仓库标识，使用 `go run ./tools/release -init` 初始化独立密钥并将输出的公钥放入 `internal/update/key.go`。已有密钥不会被覆盖。

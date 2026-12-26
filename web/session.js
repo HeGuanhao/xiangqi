@@ -19,6 +19,7 @@ async function post(command, signal) {
   }
   data.history ||= []
   data.legal ||= []
+  data.chances ||= []
   return data
 }
 

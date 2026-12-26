@@ -9,6 +9,7 @@ import {$, dialog, message, help, confirmAction, invite, share} from './dialogs.
 import {clearEffects, throwTomato} from './tomato.js'
 import {createSound, cueForMove} from './sound.js'
 import {initUpdates} from './update.js'
+import {createOdds} from './odds.js'
 
 fillIcons()
 initTasks()
@@ -21,6 +22,7 @@ const storedLevel = () => localStorage.getItem('level') || 'medium'
 const game = new Session(update, sync, expired)
 const board = new Board($('#grid'),chooseMove,message,selection)
 const log = new MoveLog(updateBoard)
+const odds = createOdds(step => log.seek(step))
 const input = $('#expression')
 let pending = null
 let deferredInvite
@@ -100,6 +102,7 @@ function render(s) {
   const view = log.update(s,encoded,!!pending)
   const locked = log.reviewing || !!pending
   body.classList.toggle('coded',encoded)
+  odds.update(s,log.index,log.reviewing,encoded || compact,!!pending)
   group('[data-quiet]',el => {
     el.dataset.normal ||= el.textContent
     el.textContent = encoded ? el.dataset.quiet : el.dataset.normal
@@ -467,7 +470,7 @@ group('[data-side]',el => {
 
 window.addEventListener('keydown', e => {
   if (e.repeat || e.isComposing || covered() || dialog.open || e.altKey || !game.state) return
-  if (e.target.matches?.('input:not([type="checkbox"]),textarea,select,[contenteditable]')) return
+  if (e.target.matches?.('input:not([type="checkbox"],[type="range"]),textarea,select,[contenteditable]')) return
   const key = e.key.toLowerCase()
   if (key === '/' && !e.ctrlKey && !e.metaKey && !input.disabled) {
     e.preventDefault()

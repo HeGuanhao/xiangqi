@@ -164,5 +164,6 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	v.resolveChances()
 	respond(w, http.StatusOK, v)
 }

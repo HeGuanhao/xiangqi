@@ -1,5 +1,7 @@
 // The toolbar and the cover use the same small, locally drawn line icons.
 const paths = {
+  trend: '<path d="M3 4v16h18M6 14l4-5 4 3 6-7"/>',
+  caret: '<path d="m6 9 6 6 6-6"/>',
   speaker: '<path d="M3 9v6h4l5 4V5L7 9zM16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>',
   muted: '<path d="M3 9v6h4l5 4V5L7 9zM16.5 9.5l5 5m0-5-5 5"/>',
   columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M13 9v11"/>',

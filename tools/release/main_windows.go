@@ -31,6 +31,8 @@ const (
 	exeName     = "象棋.exe"
 	archiveName = "象棋-Windows.zip"
 	zipAsset    = "xiangqi-windows-amd64.zip"
+	demoAsset   = "xiangqi-demo.mp4"
+	demoPath    = "docs/demo.mp4"
 )
 
 func main() {
@@ -110,12 +112,16 @@ func packageFiles(dir string, sign bool) error {
 	if err != nil {
 		return err
 	}
+	demo, err := os.ReadFile(demoPath)
+	if err != nil {
+		return err
+	}
 	var sums strings.Builder
 	for _, item := range []struct {
 		name string
 		data []byte
 	}{
-		{update.Asset, raw}, {zipAsset, z}, {update.ManifestName, append(manifest, '\n')},
+		{update.Asset, raw}, {zipAsset, z}, {demoAsset, demo}, {update.ManifestName, append(manifest, '\n')},
 	} {
 		if err = os.WriteFile(filepath.Join(out, item.name), item.data, 0644); err != nil {
 			return err
@@ -142,7 +148,10 @@ func makeArchive(exe, dest string) (err error) {
 			err = e
 		}
 	}()
-	files := []string{exe, "README.md", "internal/update/CHANGELOG.md", "web/third-party.txt"}
+	files := []string{
+		exe, "README.md", "internal/update/CHANGELOG.md", "web/third-party.txt",
+		demoPath, "docs/demo.gif", "docs/odds.md", "docs/odds-report.html",
+	}
 	doc, err := filepath.Glob("docs/*.png")
 	if err != nil {
 		return err

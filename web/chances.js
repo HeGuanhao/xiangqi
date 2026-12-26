@@ -1,0 +1,39 @@
+import {heldOutGames, openingTest, winBands} from './odds-audit.js'
+
+// Basis points, always in Red / draw / Black order. Only the trend uses
+// expected points (1 for a win, 1/2 for a draw), never the three labels.
+export const expectation = ([red,draw]) => (red+draw/2)/100
+
+// Purely descriptive. These independent test counts do not feed the model.
+export function auditSample(values, at) {
+  if (at===0) return {count:heldOutGames,results:openingTest}
+  const side = values[0]>=values[2] ? 0 : 2
+  const bin = Math.min(9,Math.floor(values[side]/1000))
+  const [count,wins] = winBands[bin]
+  return {side,low:bin*10,high:bin*10+10,count,wins}
+}
+
+export function percentages(values) {
+  const rounded = values.map(n => Math.floor(n/100))
+  const order = [0,1,2].sort((a,b) => values[b]%100-values[a]%100)
+  const rest = 100-rounded.reduce((sum,n) => sum+n,0)
+  for (let i=0; i<rest; i++) rounded[order[i]]++
+  return rounded.map(n => n===0 ? '<1%' : n===100 ? '>99%' : n+'%')
+}
+
+// The largest absolute one-move change is a review shortcut, not a verdict
+// that a mistake was made. Terminal results aren't appended to this line.
+export function trend(chances) {
+  const points = chances.map(expectation)
+  let jump=0, change=0
+  const coords = points.map((v,i) => {
+    const delta = i ? v-points[i-1] : 0
+    if (Math.abs(delta) > Math.abs(change)) {
+      change = delta
+      jump = i
+    }
+    return [240*i/Math.max(1,points.length-1),42*(1-v/100)]
+  })
+  const line = coords.map(([x,y],i) => (i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join('')
+  return {points,coords,line,jump,change}
+}

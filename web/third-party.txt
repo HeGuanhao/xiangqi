@@ -1,3 +1,15 @@
+Chinese Chess Practical Dataset (CCPD) — match records
+-------------------------------------------------------
+
+Copyright (c) 2026 Yu-Han Tseng. Licensed under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset/tree/368a47a947773dd8692c026e286dd19b6277b993
+
+For the local outcome model, master games were decoded, filtered,
+deduplicated and replayed. Positions were scored by this project's own
+engine and used to fit coefficients. Only aggregate counts and fitted
+parameters are embedded. Original records are not distributed with the game.
+
 github.com/lxn/win
 ------------------
 

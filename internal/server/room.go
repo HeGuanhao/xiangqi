@@ -44,28 +44,30 @@ type toss struct {
 const tomatoDelay = 2500 * time.Millisecond
 
 type snapshot struct {
-	Room         string         `json:"room"`
-	Mode         string         `json:"mode"`
-	Level        string         `json:"level"`
-	Version      uint64         `json:"version"`
-	Side         string         `json:"side"`
-	Ready        bool           `json:"ready"`
-	Closed       bool           `json:"closed"`
-	Away         bool           `json:"away"`
-	OpponentAway bool           `json:"opponentAway"`
-	Turn         string         `json:"turn"`
-	Board        string         `json:"board"`
-	Check        bool           `json:"check"`
-	Legal        []chess.Move   `json:"legal"`
-	History      []chess.Record `json:"history"`
-	Result       string         `json:"result"`
-	Winner       string         `json:"winner"`
-	Request      *proposal      `json:"request"`
-	Undo         int            `json:"undo"`
-	Event        string         `json:"event"`
-	Sequence     uint64         `json:"sequence"`
-	Tomatoes     []toss         `json:"tomatoes,omitempty"`
-	TomatoWaitMS int64          `json:"tomatoWaitMs,omitempty"`
+	Room           string          `json:"room"`
+	Mode           string          `json:"mode"`
+	Level          string          `json:"level"`
+	Version        uint64          `json:"version"`
+	Side           string          `json:"side"`
+	Ready          bool            `json:"ready"`
+	Closed         bool            `json:"closed"`
+	Away           bool            `json:"away"`
+	OpponentAway   bool            `json:"opponentAway"`
+	Turn           string          `json:"turn"`
+	Board          string          `json:"board"`
+	Check          bool            `json:"check"`
+	Legal          []chess.Move    `json:"legal"`
+	History        []chess.Record  `json:"history"`
+	Result         string          `json:"result"`
+	Winner         string          `json:"winner"`
+	Request        *proposal       `json:"request"`
+	Undo           int             `json:"undo"`
+	Event          string          `json:"event"`
+	Sequence       uint64          `json:"sequence"`
+	Tomatoes       []toss          `json:"tomatoes,omitempty"`
+	TomatoWaitMS   int64           `json:"tomatoWaitMs,omitempty"`
+	Chances        []chess.Chances `json:"chances"`
+	pendingChances []func() chess.Chances
 }
 
 type problem struct {
@@ -90,6 +92,7 @@ type room struct {
 	sequence          uint64
 	throws            [2]toss
 	away              [2]bool
+	forecasts         []func() chess.Chances
 }
 
 func seatIndex(side chess.Side) int {
@@ -136,7 +139,8 @@ func (r *room) view(side chess.Side) *snapshot {
 		Turn: g.Position.Turn.String(), Board: g.Position.String(), Check: g.Check,
 		History: slices.Clone(g.Moves), Result: g.Result, Winner: g.Winner.String(),
 		Request: r.request, Undo: r.undoCount(side), Event: r.event,
-		Sequence: r.sequence,
+		Sequence:       r.sequence,
+		pendingChances: slices.Clone(r.forecasts),
 	}
 	// Send a duration for this seat only. A refreshed tab does not share
 	// the server's clock and should not re-enable a reaction prematurely.
@@ -307,6 +311,7 @@ func (r *room) tomato(side chess.Side) *problem {
 }
 
 func (h *hub) publish(r *room, event string) {
+	r.trackPosition()
 	if r.game.Result != "" || r.closed {
 		r.away = [2]bool{}
 	}

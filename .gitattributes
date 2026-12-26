@@ -7,6 +7,7 @@
 *.svg text eol=lf
 *.md text eol=lf
 *.mjs text eol=lf
+*.py text eol=lf
 *.ps1 text eol=lf
 *.rc text eol=lf
 *.manifest text eol=lf
@@ -16,4 +17,6 @@ go.sum text eol=lf
 *.syso binary
 *.ico binary
 *.png binary
+*.gif binary
+*.mp4 binary
 *.wav binary

@@ -8,6 +8,7 @@
   <link id="favicon" rel="icon" type="image/svg+xml" href="/xiangqi.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/layout.css">
+  <link rel="stylesheet" href="/odds.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body class="loading">
@@ -115,6 +116,40 @@
             <button class="btn outline" id="resign" data-quiet="结束" title="认输并结束本局" data-quiet-title="结束本次协作">认输</button>
             <button class="btn outline" id="leave">退出</button>
           </div>
+        </div>
+      </section>
+      <section class="panel odds" id="odds" aria-label="AI 胜率" hidden>
+        <div class="odds-head">
+          <button id="odds-toggle" aria-controls="odds-body" aria-expanded="true" title="收起或展开胜率">
+            <i data-icon="trend"></i>AI 胜率<i data-icon="caret"></i>
+          </button>
+          <button id="odds-info" aria-label="胜率是怎么算的" title="胜率是怎么算的？"><i data-icon="help"></i></button>
+          <span id="odds-at"></span>
+        </div>
+        <div id="odds-body">
+          <div id="odds-trend" hidden>
+            <div class="odds-summary">
+              <span id="odds-score" title="红胜计 1 分，和棋计半分，黑胜计 0 分">红方预期得分 <b></b></span>
+              <button id="odds-jump" hidden><span></span><i data-icon="arrow"></i></button>
+            </div>
+            <div class="odds-track">
+              <svg viewBox="0 0 240 42" preserveAspectRatio="none" aria-hidden="true">
+                <path class="odds-mid" d="M0 21H240"/>
+                <path id="odds-area"/>
+                <path id="odds-line"/>
+                <path id="odds-cursor"/>
+              </svg>
+              <span id="odds-dot"></span>
+              <input id="odds-seek" type="range" min="0" step="1" aria-label="按红方预期得分走势回看" title="点击或拖动回看局面">
+            </div>
+          </div>
+          <div class="odds-labels" aria-live="polite" aria-atomic="true">
+            <span title="按公开大师棋谱估计，快棋的和棋概率容易偏高">大师参考</span>
+            <span>红胜 <b id="odds-red"></b></span>
+            <span>和 <b id="odds-draw"></b></span>
+            <span>黑胜 <b id="odds-black"></b></span>
+          </div>
+          <div id="odds-bar" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
       </section>
       <section class="panel log">

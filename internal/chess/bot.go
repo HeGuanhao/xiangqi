@@ -149,14 +149,15 @@ type entry struct {
 
 type search struct {
 	Analysis
-	ctx     context.Context
-	qdepth  int
-	nodes   int
-	stopped bool
-	table   []entry
-	path    [24]uint64
-	killers [24]Move
-	history [2][90][90]int
+	ctx       context.Context
+	qdepth    int
+	nodes     int
+	nodeLimit int // Optional fixed budget for repeatable evaluation, independent of CPU speed.
+	stopped   bool
+	table     []entry
+	path      [24]uint64
+	killers   [24]Move
+	history   [2][90][90]int
 }
 
 // Choose returns the last fully searched iteration, so a time limit never
@@ -243,7 +244,7 @@ func distance(score, offset int) int {
 
 func (s *search) negamax(depth, ply, alpha, beta int) int {
 	s.nodes++
-	if s.nodes&127 == 1 && s.ctx.Err() != nil {
+	if (s.nodeLimit > 0 && s.nodes > s.nodeLimit) || (s.nodes&127 == 1 && s.ctx.Err() != nil) {
 		s.stopped = true
 		return 0
 	}
