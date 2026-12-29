@@ -1,5 +1,5 @@
 /* Transient feedback stays in the grid, even in the compact view. */
-#grid { position: relative; isolation: isolate; }
+#grid, #lesson-grid { position: relative; isolation: isolate; }
 .effect { position: absolute; pointer-events: none; z-index: 5; top: 0; left: 0; will-change: transform, opacity; }
 .juice, .seed { border-radius: 50%; background: #df4939; }
 .seed { background: #ffba67; }

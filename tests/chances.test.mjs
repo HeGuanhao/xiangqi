@@ -45,3 +45,31 @@ test('跳转定位变化最大的一手，第一手序号为 1，支持红方得
   assert.equal(undo.jump,1)
   assert.equal(undo.change,3)
 })
+
+test('人机三条走势共用百分比刻度，截图中的 35% / 10% / 55% 不会混入 0.40 得分',()=>{
+  const history = [[4000,3000,3000],[3500,1000,5500],[1250,6250,2500]]
+  const split = trend(history,true)
+  assert.deepEqual(split.lines,[
+    'M0.00 25.20L120.00 27.30L240.00 36.75',
+    'M0.00 29.40L120.00 37.80L240.00 15.75',
+    'M0.00 29.40L120.00 18.90L240.00 31.50',
+  ])
+  assert.equal(split.points[1],40)
+  const lan = trend(history)
+  assert.equal(lan.lines.length,0)
+  assert.equal(lan.line,'M0.00 18.90L120.00 25.20L240.00 23.63')
+  assert.equal(lan.jump,split.jump)
+  assert.equal(lan.change,split.change)
+})
+
+test('撤回重走只保留新分支的胜和负数值，极端概率也不越界',()=>{
+  const opening = [3333,3334,3333]
+  const end = [9998,1,1]
+  const line = trend([opening,[0,10000,0],end],true)
+  assert.deepEqual(line.lines.map(l=>l.split('L').length),[3,3,3])
+  const branch = trend([opening,[0,0,10000]],true)
+  assert.ok(branch.lines[2].endsWith('L240.00 0.00'))
+  assert.ok(branch.lines[0].endsWith('L240.00 42.00'))
+  assert.deepEqual(branch.lines.map(l=>l.split('L').length),[2,2,2])
+  assert.ok(trend([opening],true).lines.every(s=>s.startsWith('M0.00 ')&&!s.includes('NaN')))
+})

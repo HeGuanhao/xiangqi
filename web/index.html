@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/layout.css">
   <link rel="stylesheet" href="/odds.css">
+  <link rel="stylesheet" href="/study.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body class="loading">
@@ -30,6 +31,8 @@
       <button class="btn" id="schedule" title="并排显示任务与代号（Q）" aria-pressed="false"><i data-icon="columns"></i>并排视图<kbd>Q</kbd></button>
       <button class="btn hide-btn" data-cover title="切换到任务清单（Esc）" aria-label="快速隐藏（Esc）"><i data-icon="hide"></i><span>任务清单</span><kbd>Esc</kbd></button>
       <button id="away" class="btn outline" title="通知对方稍等一下" aria-pressed="false" hidden><i data-icon="coffee"></i><span>离开一下</span></button>
+      <button id="learn" class="btn outline" title="新手教学和人机实战提示" hidden><i data-icon="book"></i>学象棋</button>
+      <button id="leave-study" class="btn primary" hidden><i data-icon="exit"></i>返回对局</button>
       <button id="invite" class="btn primary"><i data-icon="invite"></i><span>邀请对弈</span></button>
     </div>
     <div class="actions cover-only">
@@ -40,11 +43,12 @@
   <main id="workspace" class="workspace play-only">
     <section class="sheet panel" aria-label="中国象棋棋盘">
       <div class="toolbar">
-        <button class="tool" id="undo" title="撤回（Ctrl + Z）" disabled><i data-icon="undo"></i>撤回</button>
+        <button class="tool" id="undo" title="撤回（Ctrl + Z）" disabled><i data-icon="undo"></i><span>撤回</span></button>
         <button class="tool" id="reset" title="重新开始"><i data-icon="reset"></i><span data-quiet="重置">重开</span></button>
+        <button class="tool" id="ai-guide" title="查看一步建议和理由（H）" aria-pressed="false" aria-controls="coach" hidden><i data-icon="bulb"></i>AI 指导</button>
         <span class="divider"></span>
-        <button class="tool" id="flip" title="翻转视角（F）" aria-pressed="false"><i data-icon="flip"></i>翻转</button>
-        <button class="tool" id="codes" title="切换代号显示（C）" aria-pressed="false"><i data-icon="hash"></i>代号</button>
+        <button class="tool" id="flip" title="翻转视角（F）" aria-pressed="false" aria-label="翻转"><i data-icon="flip"></i><span>翻转</span></button>
+        <button class="tool" id="codes" title="切换代号显示（C）" aria-pressed="false" aria-label="代号"><i data-icon="hash"></i><span>代号</span></button>
         <button class="tool" id="tomato" title="丢番茄（T）" aria-label="丢番茄" disabled><i data-icon="tomato"></i><span>丢番茄</span></button>
         <button class="tool" id="compact" title="紧凑视图（M）" aria-pressed="false"><i data-icon="small"></i>紧凑</button>
       </div>
@@ -75,6 +79,7 @@
           <button class="tab" data-cover><i data-icon="list"></i>任务清单</button>
         </div>
         <div class="turn" role="status" aria-live="polite">
+          <span id="bot-depth" hidden></span>
           <span id="round"></span>
           <span class="turn-dot"></span>
           <strong id="turn">连接中</strong>
@@ -92,9 +97,9 @@
           <div class="field">
             <span data-quiet="级别">难度</span>
             <div class="choices" aria-label="人机难度">
-              <button data-level="low" aria-pressed="false">低</button>
-              <button data-level="medium" aria-pressed="true">中</button>
-              <button data-level="high" aria-pressed="false">高</button>
+              <button data-level="low" aria-pressed="false">低<small>2 手</small></button>
+              <button data-level="medium" aria-pressed="true">中<small>4 手</small></button>
+              <button data-level="high" aria-pressed="false">高<small>8 手</small></button>
             </div>
           </div>
           <div class="field">
@@ -118,6 +123,17 @@
           </div>
         </div>
       </section>
+      <section class="panel" id="coach" aria-label="边下边学" hidden>
+        <div class="coach-head">
+          <i data-icon="book"></i><h2>边下边学</h2>
+          <button id="coach-suggest" title="看看一种走法，不会代你落子"><i data-icon="bulb"></i><span>提示一步</span></button>
+          <button class="icon-btn" id="coach-close" aria-label="关闭实战提示" title="关闭实战提示"><i data-icon="close"></i></button>
+        </div>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <strong id="coach-title"></strong>
+          <p id="coach-text"></p>
+        </div>
+      </section>
       <section class="panel odds" id="odds" aria-label="AI 胜率" hidden>
         <div class="odds-head">
           <button id="odds-toggle" aria-controls="odds-body" aria-expanded="true" title="收起或展开胜率">
@@ -133,21 +149,31 @@
               <button id="odds-jump" hidden><span></span><i data-icon="arrow"></i></button>
             </div>
             <div class="odds-track">
+              <div class="odds-scale" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
               <svg viewBox="0 0 240 42" preserveAspectRatio="none" aria-hidden="true">
+                <path class="odds-edges" d="M0 0H240M0 42H240"/>
                 <path class="odds-mid" d="M0 21H240"/>
                 <path id="odds-area"/>
                 <path id="odds-line"/>
+                <g id="outcome-lines">
+                  <path data-series="red"/>
+                  <path data-series="draw"/>
+                  <path data-series="black"/>
+                </g>
                 <path id="odds-cursor"/>
               </svg>
               <span id="odds-dot"></span>
+              <span class="odds-marker" data-series="red"></span>
+              <span class="odds-marker" data-series="draw"></span>
+              <span class="odds-marker" data-series="black"></span>
               <input id="odds-seek" type="range" min="0" step="1" aria-label="按红方预期得分走势回看" title="点击或拖动回看局面">
             </div>
           </div>
           <div class="odds-labels" aria-live="polite" aria-atomic="true">
             <span title="按公开大师棋谱估计，快棋的和棋概率容易偏高">大师参考</span>
-            <span>红胜 <b id="odds-red"></b></span>
-            <span>和 <b id="odds-draw"></b></span>
-            <span>黑胜 <b id="odds-black"></b></span>
+            <button class="odds-key" data-series="red" disabled>红胜 <b id="odds-red"></b></button>
+            <button class="odds-key" data-series="draw" disabled>和<span class="draw-suffix">棋</span> <b id="odds-draw"></b></button>
+            <button class="odds-key" data-series="black" disabled>黑胜 <b id="odds-black"></b></button>
           </div>
           <div id="odds-bar" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
@@ -185,6 +211,41 @@
       </section>
     </aside>
     <section id="notice" class="notice" role="status" hidden></section>
+  </main>
+
+  <main class="workspace play-only" id="school" aria-label="象棋新手教学" hidden>
+    <section class="sheet panel">
+      <div class="lesson-heading">
+        <span id="lesson-at"></span>
+        <h2 id="lesson-title" tabindex="-1"></h2>
+        <button class="tool" id="lesson-retry" title="从头再练这一课"><i data-icon="reset"></i>重练</button>
+        <button class="tool" id="lesson-menu"><i data-icon="list"></i>目录</button>
+      </div>
+      <div class="instruction" role="status" aria-live="polite" aria-atomic="true">
+        <strong id="lesson-goal"></strong>
+        <p id="lesson-message"></p>
+      </div>
+      <div id="lesson-grid" role="grid" aria-label="教学棋盘，方向键选择，回车移动" aria-describedby="lesson-goal lesson-message"></div>
+      <div class="lesson-foot">
+        <span id="lesson-side"><i class="dot red"></i>你执红</span>
+        <span id="lesson-step"></span>
+        <button id="lesson-rule" class="btn" hidden>看规则</button>
+        <button class="btn outline" id="lesson-hint"><i data-icon="bulb"></i><span>看提示</span></button>
+        <button class="btn primary" id="lesson-next" hidden><span>下一课</span><i data-icon="arrow"></i></button>
+      </div>
+    </section>
+    <aside class="syllabus panel" aria-label="课程目录">
+      <div class="study-progress">
+        <div><i data-icon="book"></i><h2>入门课程</h2><span id="lesson-count"></span></div>
+        <progress id="lesson-progress" aria-label="课程完成进度"></progress>
+      </div>
+      <nav id="lesson-list" class="lesson-list" aria-label="选择课程"></nav>
+      <button id="study-play" class="study-play">
+        <i data-icon="monitor"></i>
+        <span><strong>边下边学</strong><small>回到人机局，打开实战提示</small></span>
+        <i data-icon="arrow"></i>
+      </button>
+    </aside>
   </main>
 
   <main class="cover-only cover-wrap">

@@ -111,27 +111,6 @@ func evaluate(p *Position) int {
 	return score * int(p.Turn)
 }
 
-// Easy deliberately considers only the immediate outcome. It can see a
-// capture or give check, but it cannot see a reply or a recapture.
-func (a *Analysis) greedy(legal []Move) Move {
-	best, high := legal[0], -infinity
-	for _, m := range legal {
-		taken := a.board.push(m)
-		score := -evaluate(&a.board) + rand.Intn(300)
-		if taken != Empty {
-			score -= value[taken.kind()] / 2
-		}
-		if a.board.InCheck(a.board.Turn) {
-			score += 55
-		}
-		a.board.pop(m, taken)
-		if score > high {
-			best, high = m, score
-		}
-	}
-	return best
-}
-
 type bound uint8
 
 const (
@@ -154,6 +133,8 @@ type search struct {
 	nodes     int
 	nodeLimit int // Optional fixed budget for repeatable evaluation, independent of CPU speed.
 	stopped   bool
+	play      bool // Match search only. Keep the calibrated feature search unchanged.
+	reduce    bool // Hard can test quiet late moves at reduced depth first.
 	table     []entry
 	path      [24]uint64
 	killers   [24]Move
@@ -163,44 +144,72 @@ type search struct {
 // Choose returns the last fully searched iteration, so a time limit never
 // favours the moves at the beginning of the list.
 func (a Analysis) Choose(ctx context.Context, level string) Move {
+	m, _ := a.ChooseWithDepth(ctx, level)
+	return m
+}
+
+// ChooseWithDepth reports the last completed main iteration in half-moves,
+// excluding tactical extensions. A proven immediate win needs only one ply.
+func (a Analysis) ChooseWithDepth(ctx context.Context, level string) (Move, int) {
 	legal := a.board.Legal()
 	if len(legal) == 0 {
-		return Move{}
+		return Move{}, 0
 	}
 	if level == Easy {
-		return a.greedy(legal)
+		return a.beginner(ctx, legal)
 	}
-	depth, qdepth, timeout, size := 3, 2, 185*time.Millisecond, 1<<13
+	depth, qdepth, timeout, size := 4, 3, 300*time.Millisecond, 1<<14
 	if level == Hard {
-		depth, qdepth, timeout, size = 7, 6, 1150*time.Millisecond, 1<<16
+		depth, qdepth, timeout, size = 8, 6, 1450*time.Millisecond, 1<<17
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	s := &search{Analysis: a, ctx: ctx, qdepth: qdepth, table: make([]entry, size)}
+	s := &search{Analysis: a, ctx: ctx, qdepth: qdepth, table: make([]entry, size), play: true, reduce: level == Hard}
 	rand.Shuffle(len(legal), func(i, j int) { legal[i], legal[j] = legal[j], legal[i] })
 	s.path[0] = a.board.key
+	completed := 0
 	for d := 1; d <= depth; d++ {
 		chosen, alpha := 0, -infinity
 		for i, m := range legal {
 			taken := s.board.push(m)
-			score := -s.negamax(d-1, 1, -infinity, -alpha)
+			score := -s.child(d-1, 1, alpha, infinity, i > 0, false)
 			s.board.pop(m, taken)
 			if s.stopped {
-				return legal[0]
+				return legal[0], completed
 			}
 			if score > alpha {
 				chosen, alpha = i, score
 				if score >= mate-1 {
-					return m
+					return m, 1
 				}
 			}
 		}
 		legal[0], legal[chosen] = legal[chosen], legal[0]
+		completed = d
 		if abs(alpha) > mate-100 {
 			break
 		}
 	}
-	return legal[0]
+	return legal[0], completed
+}
+
+// Search the last iteration's preferred line first. For alternatives a
+// narrow window often proves they cannot improve alpha. Re-search every
+// promising reduced move at full depth before selecting it.
+func (s *search) child(depth, ply, alpha, beta int, later, reduce bool) int {
+	if reduce {
+		v := s.negamax(depth-1, ply, -alpha-1, -alpha)
+		if s.stopped || -v <= alpha {
+			return v
+		}
+	}
+	if later && alpha+1 < beta {
+		v := s.negamax(depth, ply, -alpha-1, -alpha)
+		if s.stopped || -v <= alpha || -v >= beta {
+			return v
+		}
+	}
+	return s.negamax(depth, ply, -beta, -alpha)
 }
 
 func (s *search) repeated(ply int) bool {
@@ -320,6 +329,10 @@ func (s *search) negamax(depth, ply, alpha, beta int) int {
 		var v int
 		if depth <= -s.qdepth-1 {
 			v = -evaluate(p)
+		} else if s.play && depth > 1 {
+			late := s.reduce && depth >= 4 && i >= 5 && best != -infinity &&
+				taken == Empty && !check && m != preferred && m != s.killers[ply] && !p.InCheck(p.Turn)
+			v = -s.child(depth-1, ply+1, alpha, beta, best != -infinity, late)
 		} else {
 			v = -s.negamax(depth-1, ply+1, -beta, -alpha)
 		}

@@ -26,6 +26,7 @@ type command struct {
 	Side     string      `json:"side"`
 	Level    string      `json:"level"`
 	Move     *chess.Move `json:"move"`
+	Ply      *int        `json:"ply,omitempty"`
 }
 
 type proposal struct {
@@ -47,6 +48,7 @@ type snapshot struct {
 	Room           string          `json:"room"`
 	Mode           string          `json:"mode"`
 	Level          string          `json:"level"`
+	BotDepth       int             `json:"botDepth,omitempty"`
 	Version        uint64          `json:"version"`
 	Side           string          `json:"side"`
 	Ready          bool            `json:"ready"`
@@ -67,6 +69,7 @@ type snapshot struct {
 	Tomatoes       []toss          `json:"tomatoes,omitempty"`
 	TomatoWaitMS   int64           `json:"tomatoWaitMs,omitempty"`
 	Chances        []chess.Chances `json:"chances"`
+	Advice         *chess.Advice   `json:"advice,omitempty"`
 	pendingChances []func() chess.Chances
 }
 
@@ -93,6 +96,8 @@ type room struct {
 	throws            [2]toss
 	away              [2]bool
 	forecasts         []func() chess.Chances
+	coach             func() chess.Advice
+	botDepth          int
 }
 
 func seatIndex(side chess.Side) int {
@@ -128,13 +133,22 @@ func (r *room) undoCount(side chess.Side) int {
 	return n
 }
 
+// The computer may reply between a click on Undo and the request arriving.
+// Only accept the immediately following bot reply if the client named the
+// same pre-move position. A second undo or any other change still conflicts.
+func (r *room) sameDecision(c command) bool {
+	return r.mode == "ai" && c.Action == "undo" && c.Ply != nil &&
+		c.Version == r.version-1 && r.event == "move" && r.game.Position.Turn == r.first &&
+		len(r.game.Moves) >= 2 && *c.Ply == len(r.game.Moves)-2
+}
+
 // Only public game data crosses the wire. In particular, knowing a room
 // number never grants control of a seat that someone has already taken.
 func (r *room) view(side chess.Side) *snapshot {
 	g := r.game
 	v := &snapshot{
 		Room: r.code, Mode: r.mode, Level: r.level, Version: r.version,
-		Side: side.String(), Ready: r.ready(), Closed: r.closed,
+		Side: side.String(), Ready: r.ready(), Closed: r.closed, BotDepth: r.botDepth,
 		Away: r.away[seatIndex(side)], OpponentAway: r.away[seatIndex(-side)],
 		Turn: g.Position.Turn.String(), Board: g.Position.String(), Check: g.Check,
 		History: slices.Clone(g.Moves), Result: g.Result, Winner: g.Winner.String(),
@@ -311,6 +325,10 @@ func (r *room) tomato(side chess.Side) *problem {
 }
 
 func (h *hub) publish(r *room, event string) {
+	r.coach = nil
+	if event != "move" || r.game.Position.Turn != r.first {
+		r.botDepth = 0
+	}
 	r.trackPosition()
 	if r.game.Result != "" || r.closed {
 		r.away = [2]bool{}
@@ -340,7 +358,7 @@ func (h *hub) think(ctx context.Context, r *room, version uint64, a chess.Analys
 		return
 	case h.workers <- struct{}{}:
 	}
-	m := a.Choose(ctx, level)
+	m, depth := a.ChooseWithDepth(ctx, level)
 	<-h.workers
 	select {
 	case <-ctx.Done():
@@ -350,6 +368,7 @@ func (h *hub) think(ctx context.Context, r *room, version uint64, a chess.Analys
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if ctx.Err() == nil && h.rooms[r.code] == r && r.version == version && r.game.Play(m) {
+		r.botDepth = depth
 		h.publish(r, "move")
 	}
 }
@@ -362,6 +381,21 @@ func (r *room) act(c command, side chess.Side) *problem {
 		return invalid("正在等待对方加入")
 	}
 	g := r.game
+	// A practice rewind must never enter the LAN proposal/accept path.
+	// Only positions where the human is to move can be resumed.
+	if c.Action == "rewind" {
+		if r.mode != "ai" || c.Ply == nil {
+			return invalid("只能在人机对局中从指定位置重下")
+		}
+		ply := *c.Ply
+		if ply < 0 || ply >= len(g.Moves) || (ply%2 == 0) != (side == chess.Red) {
+			return invalid("请选择轮到自己走棋的历史局面")
+		}
+		if !g.Undo(len(g.Moves) - ply) {
+			return invalid("无法回到这个局面")
+		}
+		return nil
+	}
 	if p := r.request; p != nil {
 		if c.Action == "decline" {
 			r.request = nil
@@ -474,6 +508,33 @@ func (h *hub) do(ctx context.Context, player string, c command) (*snapshot, *pro
 	}
 	r.active = time.Now()
 	switch c.Action {
+	case "coach":
+		if r.mode != "ai" || r.closed || r.game.Result != "" || side != r.game.Position.Turn {
+			return nil, invalid("只能在自己的回合使用人机教学")
+		}
+		if c.Version != r.version {
+			return nil, &problem{http.StatusConflict, "局面已变化"}
+		}
+		if r.coach == nil {
+			work := r.game.Coach()
+			r.coach = sync.OnceValue(func() chess.Advice {
+				h.workers <- struct{}{}
+				defer func() { <-h.workers }()
+				return work()
+			})
+		}
+		// A request never publishes a move. Compute at most once for this
+		// version, outside the hub lock, and discard stale results.
+		read := r.coach
+		h.mu.Unlock()
+		advice := read()
+		h.mu.Lock()
+		if h.rooms[c.Room] != r || r.version != c.Version {
+			return nil, &problem{http.StatusConflict, "局面已变化"}
+		}
+		v := r.view(side)
+		v.Advice = &advice
+		return v, nil
 	case "wait":
 		if c.Version == r.version && c.Seen == r.sequence {
 			changed := r.changed
@@ -506,7 +567,7 @@ func (h *hub) do(ctx context.Context, player string, c command) (*snapshot, *pro
 		}
 	case "state", "join":
 	default:
-		if c.Version != r.version {
+		if c.Version != r.version && !r.sameDecision(c) {
 			return nil, &problem{http.StatusConflict, "数据已变化，请稍后再试"}
 		}
 		if err := r.act(c, side); err != nil {

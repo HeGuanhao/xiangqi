@@ -1,0 +1,346 @@
+/* Keep the regular game compact. Opening the course temporarily replaces
+   the workspace, never the live session or the task sheet. */
+#learn { color: var(--green); gap: 7px; padding: 0 12px; }
+#learn:hover, #lesson-hint:hover, #coach-suggest:hover { background: var(--mint); }
+#learn:disabled { color: var(--muted); }
+#learn:not([hidden]) + #leave-study + #invite { margin-left: 0; }
+.learning :is(#workspace,#learn,#invite,#sync,#away), .covered #school { display: none; }
+.learning #sync { visibility: hidden; }
+#school {
+  --rail: clamp(280px,23vw,326px);
+  --row: clamp(31px, min((100svh - 308px) / 10, (100vw - 42px - var(--rail) - var(--gap) - var(--letters)) / 9), 64px);
+  margin-top: clamp(12px, (100svh - var(--bar) - 10 * var(--row) - var(--letters) - 187px) * .38, 64px);
+}
+#school .sheet { align-self: start; }
+.lesson-heading, .lesson-foot, #lesson-side, .study-progress > div, .coach-head {
+  display: flex; align-items: center;
+}
+.lesson-heading { height: 49px; gap: 12px; padding: 0 12px 0 18px; }
+#lesson-at {
+  padding: 3px 8px; border-radius: 5px; background: var(--mint); color: var(--green);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+#lesson-title { font-size: 16px; line-height: 1.35; outline: none; }
+#lesson-retry { margin-left: auto; }
+#lesson-menu { display: none; }
+.lesson-heading .tool { color: #617184; gap: 4px; padding: 0 6px; }
+.lesson-heading .tool:hover, #lesson-rule:hover { background: #f5f7fa; }
+.instruction {
+  padding: 10px 18px 12px; border-top: 1px solid var(--soft-line);
+  background: #f8fafb; min-height: 88px;
+}
+.instruction strong { display: block; font-size: 15px; line-height: 1.45; font-weight: 600; }
+#lesson-message { font-size: 13px; color: var(--body); line-height: 1.6; margin-top: 3px; }
+.instruction[data-tone="success"], .instruction[data-tone="tip"] { background: #f0f9f5; }
+.instruction[data-tone="success"] strong, .instruction[data-tone="tip"] strong { color: var(--green); }
+.instruction[data-tone="success"] strong::before { content: "✓"; margin-right: 7px; }
+.instruction[data-tone="retry"] { background: #fff8eb; }
+.instruction[data-tone="retry"] #lesson-message { color: #8a551b; }
+.lesson-foot { min-height: 51px; padding: 6px 15px 6px 18px; gap: 10px; }
+#lesson-side, #lesson-step { font-size: 13px; gap: 7px; white-space: nowrap; }
+#lesson-step { color: #687789; font-size: 12px; margin-right: auto; }
+.lesson-foot .btn { height: 33px; gap: 6px; font-size: 13px; }
+#lesson-hint { color: var(--green); border-color: #abd2c4; }
+#lesson-rule { color: #617184; padding: 0 8px; }
+#lesson-grid[data-zone="river"] .river { border-bottom-color: #63aa99; }
+#lesson-grid[data-zone="palace"] .grid-row:nth-child(n+9) .cell:nth-child(n+5):nth-child(-n+7):not(.selected,.check,.last-to) {
+  background: #f0f8f5;
+}
+#lesson-grid .cell.check { box-shadow: inset 0 0 0 2px #d99a52; }
+#lesson-grid .cell.own:hover .piece { box-shadow: 0 0 0 2px #e7bcb7; }
+
+/* Course directory. Only this list scrolls on a desktop-sized screen. */
+.syllabus {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; contain: size;
+}
+.study-progress { padding: 17px 18px 15px; border-bottom: 1px solid var(--soft-line); }
+.study-progress > div { gap: 9px; }
+.study-progress .icon, .study-play .icon, .coach-head > .icon { color: var(--green); }
+#lesson-count { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: #627386; }
+#lesson-progress { display: block; margin-top: 12px; width: 100%; height: 4px; appearance: none; border: none; border-radius: 3px; overflow: hidden; background: #e9eff0; }
+#lesson-progress::-webkit-progress-bar { background: #e9eff0; }
+#lesson-progress::-webkit-progress-value { background: #3e9d80; }
+#lesson-progress::-moz-progress-bar { background: #3e9d80; }
+.lesson-list { scrollbar-width: thin; scrollbar-color: #cbd5dd transparent; overflow: auto; }
+.syllabus .lesson-list { flex: 1; height: 0; padding: 0 10px 12px; }
+.lesson-list h3 { font-size: 12px; margin: 15px 10px 6px; color: #68798e; font-weight: 500; }
+.lesson-list button {
+  width: 100%; height: 36px; padding: 0 11px; font-size: 13px; gap: 11px;
+  justify-content: start; color: var(--body); outline-offset: -2px;
+}
+.lesson-number { color: #8392a3; font: 12px var(--mono); }
+.lesson-list button:hover { background: #f4f7f8; }
+.lesson-list [aria-current] { background: var(--mint); color: var(--green); font-weight: 600; }
+.lesson-list [aria-current] .lesson-number { color: var(--green); }
+.lesson-list small { margin-left: auto; font-size: 12px; color: #99621d; }
+.lesson-list .icon { width: 16px; height: 16px; color: var(--green); }
+.study-play {
+  display: flex; gap: 11px; text-align: left; justify-content: start; padding: 15px 18px;
+  border-top: 1px solid var(--line); border-radius: 0; outline-offset: -3px;
+}
+.study-play:hover { background: #f4faf7; }
+.study-play span { display: grid; gap: 3px; }
+.study-play strong { font-size: 14px; font-weight: 600; color: var(--green); }
+.study-play small { font-size: 12px; color: #637488; }
+.study-play .icon:last-child { margin-left: auto; }
+#dialog[data-kind=course] .dialog-title { margin-bottom: 6px; }
+#dialog[data-kind=course] .lesson-list { max-height: min(58svh,485px); padding-bottom: 5px; }
+#practice-now { margin-top: 15px; width: 100%; }
+
+/* All indicators are static. Arrow endpoints and the two outlines are
+   redundant so the move remains readable without relying on color. */
+.cell[data-guide="from"]:not(.selected,.target) { box-shadow: inset 0 0 0 2px #40a384; background: #f0fbf5; }
+.cell[data-guide="to"] { outline: 2px dashed var(--green); outline-offset: -3px; background: #e4f6ed; }
+.cell[data-guide="block"] { background: #fff2d6; box-shadow: inset 0 0 0 2px #d8a055; }
+.guide-arrow {
+  position: absolute; z-index: 1; left: var(--letters); top: var(--letters);
+  width: calc(9 * var(--row)); height: calc(10 * var(--row)); pointer-events: none;
+  overflow: visible; fill: none; stroke: var(--green); stroke-width: 5.5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+:is(#grid,#lesson-grid):has(.guide-arrow) .piece:not(.drag-piece) { z-index: 2; }
+.cell[data-guide="risk"].valid:empty::before { background: #ca812c; box-shadow: 0 0 0 3px #fff3e6; border-radius: 2px; transform: rotate(45deg); }
+.cell[data-guide="risk"].valid:not(:empty) .piece { outline: 2px dashed #c57c20; }
+#coach { padding: 11px 16px 13px; flex-shrink: 0; font-size: 13px; }
+.coach-head { gap: 6px; margin-bottom: 6px; }
+.coach-head h2 { font-size: 14px; }
+#coach-suggest { margin-left: auto; height: 26px; gap: 4px; color: var(--green); font-size: 12px; padding: 0 4px; }
+#coach-suggest .icon, #coach-close .icon { width: 16px; height: 16px; }
+#coach-suggest:disabled { color: var(--muted); }
+#coach-close { width: 25px; height: 26px; }
+#coach-title { font-weight: 600; }
+#coach-text { margin-top: 2px; color: var(--body); line-height: 1.55; }
+#coach[data-tone="risk"] #coach-title { color: #965d19; }
+/* Advice, the probability graph and the board stay visible together. */
+#ai-guide { color: var(--green); }
+[data-level] small, #bot-depth { color: #718197; font-size: 11px; font-weight: 400; }
+[data-level][aria-pressed="true"] small { color: var(--green); }
+.coded [data-level] small { display: none; }
+#bot-depth { font-size: 12px; }
+#bot-depth:not([hidden]) + #round { margin-right: 1px; }
+#bot-depth::after { content: '·'; margin-left: 6px; }
+#ai-guide:disabled { color: #99a9b6; }
+#undo[data-infinite]::after { content: "∞"; margin-left: -2px; font-size: 15px; line-height: 1; }
+#undo[data-rewind] { color: var(--green); background: var(--mint); }
+#undo[data-rewind] + #reset { display: none; }
+#coach[data-once] { border-color: #c6e3d7; }
+#coach[data-once] #coach-close { margin-left: auto; }
+#coach[data-once] #coach-title { color: var(--green); }
+#coach[data-once]:has(#coach-suggest[hidden]) {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 9px;
+}
+#coach[data-once]:has(#coach-suggest[hidden]) :is(.coach-head,[role=status]) { display: contents; }
+#coach[data-once]:has(#coach-suggest[hidden]) .coach-head > .icon { display: none; }
+#coach[data-once] #coach-close { grid-area: 1/3; }
+#coach[data-once] #coach-title { grid-area: 1/2; }
+#coach[data-once] #coach-text { grid-area: 2/1/3/4; }
+@container (max-width: 596px) {
+  .toolbar:has(#ai-guide:not([hidden])) { padding: 0 9px; gap: 2px; justify-content: space-between; }
+  .toolbar:has(#ai-guide:not([hidden])) .tool { padding-inline: 6px; gap: 4px; }
+  .toolbar:has(#ai-guide:not([hidden])) #tomato span { display: none; }
+}
+@container (max-width: 465px) {
+  #bot-depth { display: none; }
+}
+@container (max-width: 475px) {
+  .toolbar:has(#ai-guide:not([hidden])) { padding-inline: 6px; gap: 1px; }
+  .toolbar:has(#ai-guide:not([hidden])) .tool { padding-inline: 4px; font-size: 12px; }
+  .toolbar:has(#ai-guide:not([hidden])) .divider { display: none; }
+  .toolbar:has(#ai-guide:not([hidden])) #compact { font-size: 0; gap: 0; margin-left: 0; }
+}
+@container (max-width: 405px) {
+  .toolbar:has(#ai-guide:not([hidden])) :is(#flip,#codes) span { display: none; }
+}
+@container (max-width: 320px) {
+  #undo[data-infinite]::after, #ai-guide .icon, #reset .icon { display: none; }
+}
+@media (min-width: 861px) {
+  .sidebar:has(#coach:not([hidden])) { gap: 9px; }
+  .sidebar:has(#coach:not([hidden])) .preferences { padding: 12px 16px; }
+  .sidebar:has(#coach:not([hidden])) #solo { margin-top: 10px; gap: 8px; }
+  #coach:not([hidden]) ~ .log .log-body { min-height: 42px; }
+  #coach:not([hidden]) ~ .log :is(.auto,.log-heading) { height: 39px; }
+  #coach:not([hidden]) ~ .log .empty svg { display: none; }
+  #coach:not([hidden]) ~ .log .empty { padding-bottom: 0; }
+}
+@media (max-width: 1080px) {
+  #learn, #leave-study { font-size: 13px; padding: 0 10px; gap: 5px; }
+}
+@media (min-width: 861px) and (max-height: 700px) {
+  #school { --row: clamp(30px, (100svh - 269px) / 10, 45px); margin-top: 10px; }
+  .lesson-heading { height: 40px; }
+  .instruction { min-height: 77px; padding: 6px 13px 7px; }
+  .lesson-foot { min-height: 43px; padding-block: 4px; }
+  .study-progress, .study-play { padding-block: 11px; }
+  #coach { padding: 8px 14px; }
+  .sidebar:has(#coach:not([hidden])) .preferences { padding: 9px 14px; }
+  .sidebar:has(#coach:not([hidden])) #solo { margin-top: 6px; gap: 5px; }
+  #coach:not([hidden]) ~ .odds { padding-block: 6px; }
+  #coach:not([hidden]) ~ .log .log-columns { height: 27px; }
+  #coach:not([hidden]) ~ .log .empty svg { display: none; }
+}
+@media (min-width: 861px) and (max-height: 755px) {
+  .sidebar:has(#coach:not([hidden])) { gap: 7px; }
+  #coach { font-size: 12px; padding: 7px 13px; }
+  #coach-text { line-height: 1.45; }
+  #coach:not([hidden]) ~ .odds { padding-block: 6px; }
+  #coach:not([hidden]) ~ .log :is(.auto,.log-heading) { height: 34px; }
+  #coach:not([hidden]) ~ .log .log-columns { height: 27px; }
+  #coach:not([hidden]) ~ .log .log-body { min-height: 38px; }
+}
+@media (min-width: 861px) and (max-height: 700px) {
+  .sidebar:has(#coach:not([hidden])) :is(.mode button,.choices button) { height: 28px; }
+  .sidebar:has(#coach:not([hidden])) .field { min-height: 28px; }
+  .sidebar:has(.odds.multi) .log-body { min-height: 41px; }
+}
+@media (min-width: 861px) and (max-height: 630px) {
+  .sidebar:has(#coach:not([hidden])) .coach-head { margin-bottom: 2px; }
+  .sidebar:has(#coach:not([hidden])) .mode { padding: 2px; }
+  .sidebar:has(#coach:not([hidden])) .preferences { padding-block: 6px; }
+  #coach:not([hidden]) ~ .odds .odds-track { height: 35px; }
+}
+@media (max-width: 860px) {
+  #school {
+    --rail: 0px;
+    --row: clamp(26px, min((100vw - 26px - var(--letters)) / 9, max(28px, (100svh - 305px) / 10)), 56px);
+    margin-top: 12px;
+  }
+  #lesson-menu { display: inline-flex; }
+  .syllabus { display: none; }
+  #workspace:has(#coach:not([hidden])) .sidebar { display: contents; }
+  #workspace:has(#coach:not([hidden])) .odds { order: 0; }
+  #workspace:has(#coach:not([hidden])) {
+    --row: clamp(27px, min((100vw - 26px - var(--letters)) / 9, (100svh - 371px) / 10), 60px);
+    margin-top: 11px;
+    gap: 9px;
+  }
+  #workspace:has(#coach:not([hidden])) .sheet .toolbar { gap: 1px; padding: 0 6px; justify-content: space-between; }
+  #workspace:has(#coach:not([hidden])) .sheet .toolbar .divider { display: none; }
+  #workspace:has(#coach:not([hidden])) #compact { font-size: 0; gap: 0; margin-left: 0; }
+  #workspace:has(#coach:not([hidden])) #coach { grid-row: 1; }
+  #workspace:has(#coach:not([hidden])) .notice { grid-row: auto; }
+  #coach { padding: 9px 14px 11px; }
+  .lesson-heading { gap: 7px; padding: 0 10px 0 13px; }
+  .lesson-heading .tool { gap: 4px; padding: 0 4px; }
+  .lesson-foot { padding-inline: 13px; }
+  .instruction { padding-inline: 13px; }
+}
+@media (max-width: 600px) {
+  #learn, #leave-study { height: 32px; padding: 0 8px; gap: 4px; }
+  #learn .icon, #leave-study .icon { width: 16px; height: 16px; }
+  .lesson-heading { height: 43px; }
+  #lesson-title, .instruction strong { font-size: 14px; }
+  #lesson-at { padding: 3px 6px; }
+  #lesson-message { font-size: 13px; margin-top: 4px; }
+  .instruction { padding-block: 8px; min-height: 85px; }
+  .lesson-foot { gap: 6px; }
+  .lesson-foot .btn { padding: 0 10px; }
+  #lesson-rule { padding: 0 5px; }
+}
+@media (max-width: 435px) {
+  #learn .icon, .topbar:has(#learn:not([hidden])) #invite .icon { display: none; }
+  #learn { padding: 0 7px; }
+  .lesson-heading { padding: 0 8px 0 10px; }
+  .lesson-heading .tool .icon { display: none; }
+  .lesson-heading .tool { font-size: 12px; }
+}
+@media (max-width: 385px) {
+  .topbar:has(#learn:not([hidden])) .logo.play-only { display: none; }
+  .lesson-heading { gap: 5px; }
+  #lesson-at { padding-inline: 4px; }
+}
+@container (max-width: 365px) {
+  #lesson-step { font-size: 11px; }
+  .lesson-foot { padding-inline: 9px; gap: 4px; }
+  #lesson-side { font-size: 12px; gap: 4px; }
+  .lesson-foot .btn { font-size: 12px; padding-inline: 8px; }
+  #lesson-rule { padding-inline: 3px; }
+  .lesson-heading { padding-inline: 9px; gap: 6px; }
+  #lesson-title { font-size: 14px; }
+  .instruction strong { font-size: 14px; }
+  .instruction { padding: 7px 10px; }
+  .lesson-heading .tool { padding-inline: 2px; }
+}
+@container (max-width: 308px) {
+  #lesson-side .dot, .lesson-foot .btn .icon, .lesson-heading .tool .icon { display: none; }
+  #lesson-title { font-size: 13px; }
+}
+@media (max-height: 620px) {
+  #school { --row: clamp(26px,min((100vw - 26px - var(--letters)) / 9,(100svh - 270px) / 10),34px); margin-top: 8px; }
+  .lesson-heading { height: 37px; }
+  .lesson-foot { min-height: 42px; padding-block: 4px; }
+  .instruction { min-height: 75px; }
+  #lesson-message { font-size: 12px; line-height: 1.5; }
+}
+@media (max-width: 860px) and (max-height: 700px) {
+  #workspace:has(#coach:not([hidden])) {
+    --toolbar: 35px; --foot: 34px; --formula: 31px;
+    --row: clamp(26px,min((100vw - 22px - var(--letters)) / 9,(100svh - 331px) / 10),39px);
+    margin-top: 7px;
+    gap: 7px;
+  }
+  #coach { font-size: 12px; padding: 6px 9px; }
+  .coach-head { margin-bottom: 2px; }
+  #coach-text { line-height: 1.45; }
+}
+/* On a short landscape screen put the directions beside the board so the
+   learner can read the feedback without scrolling away from the move. */
+@media (min-width: 565px) and (max-width: 860px) and (max-height: 512px) {
+  .learning:not(.covered) { --bar: 45px; }
+  #school {
+    --letters: 23px;
+    --row: clamp(24px, min((100svh - 87px) / 10, (100vw - 352px) / 9), 43px);
+    width: calc(100% - 22px);
+  }
+  #school .sheet {
+    display: grid;
+    grid-template-columns: calc(var(--board-width) - 2px) minmax(0,1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+  #lesson-grid { grid-row: 1/4; grid-column: 1; border: none; }
+  #lesson-grid .grid-row > :last-child { border-right: 1px solid var(--line); }
+  #lesson-grid .piece { width: min(25px,var(--row) * .8); font-size: 14px; }
+  .lesson-heading, .lesson-foot { padding-inline: 9px; gap: 5px; }
+  .lesson-heading .tool { padding: 0 3px; }
+  .lesson-heading .tool .icon, .lesson-foot .icon, #lesson-side .dot { display: none; }
+  #lesson-at, #lesson-rule, .lesson-foot .btn { padding-inline: 5px; }
+  #lesson-title, .instruction strong { font-size: 14px; }
+  #lesson-message { font-size: 13px; line-height: 1.65; }
+  .instruction { padding: 14px; }
+}
+@media (min-width: 565px) and (max-width: 860px) and (max-height: 565px) {
+  body:not(.learning,.covered):has(#coach:not([hidden])) { --bar: 45px; }
+  #workspace:has(#coach:not([hidden])) {
+    --letters: 22px;
+    --row: clamp(24px,min((100svh - 85px) / 10,(100vw - 346px) / 9),46px);
+    width: min(calc(100% - 20px),var(--board-width) + 390px);
+    grid-template-columns: var(--board-width) minmax(0,1fr);
+    grid-template-rows: 1fr var(--toolbar) var(--formula) var(--foot) auto;
+    margin-top: 7px;
+  }
+  #workspace:has(#coach:not([hidden])) .sheet { display: contents; }
+  #workspace:has(#coach:not([hidden])) #grid {
+    grid-area: 1/1/5/2; align-self: start; width: var(--board-width);
+    background: var(--paper); border: 1px solid var(--line); border-bottom: 0;
+  }
+  #workspace:has(#coach:not([hidden])) #grid .piece { width: min(26px,var(--row) * .8); font-size: 14px; }
+  #workspace:has(#coach:not([hidden])) #coach { grid-column: 2; align-self: start; }
+  #workspace:has(#coach:not([hidden])) .sheet > :is(.toolbar,.formula,.sheet-foot) {
+    grid-column: 2; background: var(--paper); border: 1px solid var(--line); border-radius: 6px;
+  }
+  #workspace:has(#coach:not([hidden])) .toolbar .tool { font-size: 12px; padding: 0 4px; gap: 3px; }
+  #workspace:has(#coach:not([hidden])) .toolbar .tool .icon { width: 15px; }
+  #workspace:has(#coach:not([hidden])) :is(#flip,#codes) span,
+  #workspace:has(#coach:not([hidden])) #undo[data-infinite]::after,
+  #workspace:has(#coach:not([hidden])) #ai-guide .icon,
+  #workspace:has(#coach:not([hidden])) #tomato span,
+  #workspace:has(#coach:not([hidden])) #entry label,
+  #workspace:has(#coach:not([hidden])) #bot-depth,
+  #workspace:has(#coach:not([hidden])) #round { display: none; }
+  #workspace:has(#coach:not([hidden])) #address-box { width: 49px; }
+  #workspace:has(#coach:not([hidden])) .sheet-foot { font-size: 12px; padding: 0 10px 0 0; }
+  #workspace:has(#coach:not([hidden])) .tab { padding: 0 7px; }
+  #workspace:has(#coach:not([hidden])) .preferences { grid-row: 5; }
+  #workspace:has(#coach:not([hidden])) .log { grid-area: 5/2; }
+  #workspace:has(#coach:not([hidden])) .odds { grid-area: 6/1/7/3; }
+}

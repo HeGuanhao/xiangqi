@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xiangqi/internal/chess"
 	"xiangqi/internal/update"
 )
 
@@ -66,6 +67,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/lessons":
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		respond(w, http.StatusOK, chess.Course())
 	case "/api":
 		s.api(w, r)
 	case "/update":

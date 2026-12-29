@@ -1,11 +1,12 @@
 import {column, coordinate, sideOf, label} from './notation.js'
 
 export class Board {
-  constructor(root, move, hint, onSelect) {
+  constructor(root, move, hint, onSelect, explain) {
     this.root = root
     this.move = move
     this.hint = hint
     this.onSelect = onSelect
+    this.explain = explain
     this.selected = -1
     this.cursor = 54
     this.cells = []
@@ -132,6 +133,10 @@ export class Board {
       this.render()
       this.move({from, to:i})
       return
+    } else if (this.explain?.(this.selected,i)) {
+      // A lesson can explain an illegal destination without losing the
+      // selection, so the next attempt needs only one click.
+      return
     } else if (sideOf(s.board[i]) === s.side) {
       if (!s.legal.some(m => m.from === i)) {
         this.selected = -1
@@ -204,9 +209,13 @@ export class Board {
 
   endDrag(e) {
     if (!this.pending) return
-    const dest = this.pending.ghost && document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell.valid')
+    const dest = this.pending.ghost && document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell')
     this.stopDrag()
-    if (dest) this.click(Number(dest.dataset.square))
+    if (dest && this.root.contains(dest)) {
+      const to = Number(dest.dataset.square)
+      if (dest.classList.contains('valid')) this.click(to)
+      else if (to !== this.selected) this.explain?.(this.selected,to)
+    }
     setTimeout(() => { this.skipClick = false }, 0)
   }
 

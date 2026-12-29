@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	Version      = "1.4.0"
+	Version      = "1.6.0"
 	Project      = "HeGuanhao/xiangqi"
 	Platform     = "windows-amd64"
 	Asset        = "xiangqi.exe"

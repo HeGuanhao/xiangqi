@@ -1,6 +1,6 @@
 import {fillIcons, icon} from './icons.js'
 import {Board} from './board.js'
-import {coordinate, coordinates, label, notation, parseMove} from './notation.js'
+import {coordinate, coordinates, label, notation, parseMove, practicePly} from './notation.js'
 import {MoveLog} from './history.js'
 import {initPrivacy, covered, option, save} from './privacy.js'
 import {Session} from './session.js'
@@ -10,6 +10,8 @@ import {clearEffects, throwTomato} from './tomato.js'
 import {createSound, cueForMove} from './sound.js'
 import {initUpdates} from './update.js'
 import {createOdds} from './odds.js'
+import {createStudy} from './study.js'
+import {createCoach} from './coach.js'
 
 fillIcons()
 initTasks()
@@ -19,8 +21,15 @@ const group = (selector,fn) => document.querySelectorAll(selector).forEach(fn)
 const press = (el,value) => el.setAttribute('aria-pressed',String(value))
 const sideName = side => side === 'red' ? '先手' : '后手'
 const storedLevel = () => localStorage.getItem('level') || 'medium'
+const levelNotes = {
+  low:'最多看 2 手，防直接吃回和一步将死，接近的走法会轮换',
+  medium:'主搜索最多 4 手，会继续检查吃子和应将，限时 0.3 秒',
+  high:'主搜索最多 8 手，深入比较连续攻防，限时 1.45 秒',
+}
 const game = new Session(update, sync, expired)
-const board = new Board($('#grid'),chooseMove,message,selection)
+const board = new Board($('#grid'),chooseMove,message,selection,(from,to) => coach.explain(from,to))
+const coach = createCoach(game,board)
+const study = createStudy(sound,canStudy,endStudy)
 const log = new MoveLog(updateBoard)
 const odds = createOdds(step => log.seek(step))
 const input = $('#expression')
@@ -40,7 +49,7 @@ function sync(connected) {
   online = connected
   $('#sync').classList.toggle('off',!connected)
   $('#sync').innerHTML = connected ? icon('cloud')+'已同步' : icon('offline')+'重新连接中'
-  if (game.state && !covered()) status(game.state)
+  if (game.state && !covered() && !study.active) status(game.state)
 }
 
 function expired() {
@@ -71,6 +80,8 @@ function update(s,prev) {
   syncCooldown(s.tomatoWaitMs)
   if (s.mode === 'ai') localStorage.setItem('level',s.level)
   if (fresh || s.version !== prev.version) clearEntry()
+  if (study.active && s.mode === 'ai') return
+  if (study.active) study.close()
   // Continue receiving snapshots behind the task sheet, without touching
   // the board, opening dialogs or replaying missed effects on return.
   if (covered()) return
@@ -84,7 +95,7 @@ function update(s,prev) {
       if (dialog.open && dialog.dataset.kind === 'share') dialog.close()
       message('对方已加入')
     }
-    if (s.event === 'reset' || (s.event === 'accept' && !s.history.length)) clearEffects()
+    if (s.event === 'reset' || s.event === 'rewind' || s.event === 'undo' || (s.event === 'accept' && !s.history.length)) clearEffects()
     render(s)
   } else if (s.away !== prev.away || s.opponentAway !== prev.opponentAway) {
     // A presence update must not clear selection or interrupt a drag.
@@ -111,10 +122,21 @@ function render(s) {
     el.dataset.normalTitle ||= el.title
     el.title = encoded ? el.dataset.quietTitle : el.dataset.normalTitle
   })
+  $('#learn').hidden = pair || encoded || compact
+  $('#learn').disabled = !!pending
+  coach.update(s,log.reviewing || encoded || compact,pending)
   board.update(view,reversed,encoded,pending)
   press($('#codes'),encoded)
   press($('#flip'),reversed !== (s.side === 'black'))
-  $('#undo').disabled = locked || !s.undo || Boolean(s.request)
+  const undo = $('#undo')
+  const practice = !pair && !encoded && !compact
+  const replay = practice && log.reviewing
+  undo.disabled = (locked && !replay) || !s.undo || Boolean(s.request)
+  undo.toggleAttribute('data-infinite',practice && !replay)
+  undo.toggleAttribute('data-rewind',replay)
+  $('#undo span').textContent = replay ? '从这里重下' : '撤回'
+  undo.title = replay ? '回到这附近轮到你走的局面，换一种走法（Ctrl + Z）'
+    : practice ? '无限撤回，回到自己上次走棋前（Ctrl + Z）' : '撤回（Ctrl + Z）'
   $('#reset').disabled = locked || Boolean(s.request) || !s.ready || s.closed
   const tomato = $('#tomato')
   updateTomatoButton()
@@ -129,7 +151,11 @@ function render(s) {
   $('#invite').innerHTML = icon(pair && !s.closed ? 'people' : 'invite')+'<span>'+inviteLabel+'</span>'
   $('#invite').setAttribute('aria-label',inviteLabel)
   group('[data-mode]',el => press(el, el.dataset.mode === s.mode))
-  group('[data-level]',el => press(el, el.dataset.level === s.level))
+  group('[data-level]',el => {
+    const active = el.dataset.level === s.level
+    press(el,active)
+    el.title = encoded || pair ? '' : levelNotes[el.dataset.level]+(s.botDepth && active ? '。上次实际搜到 '+s.botDepth+' 手。' : '')
+  })
   group('[data-side]',el => press(el, el.dataset.side === s.side))
   group('[data-mode],[data-level],[data-side],#leave',el => { el.disabled = locked })
   $('#solo').hidden = pair
@@ -176,7 +202,7 @@ function status(s) {
   let detail = !s.ready ? '' : encoded ? s.history.length+' 条记录' : '第 '+Math.max(1,round)+' 回合'
   if (online && log.reviewing) {
     detail = text
-    text = '只读回看'
+    text = s.mode === 'ai' && !encoded && !compact && s.undo ? '回看中' : '只读回看'
     style = 'wait'
   } else if (online && pending) {
     text = '待确认'
@@ -190,6 +216,10 @@ function status(s) {
   $('.turn').className = 'turn '+style
   $('#turn').textContent = text
   $('#round').textContent = detail
+  const depth = $('#bot-depth')
+  depth.hidden = !s.botDepth || s.mode !== 'ai' || encoded || compact || !online || pending != null || log.reviewing || !!s.result
+  depth.textContent = depth.hidden ? '' : '电脑看了 '+s.botDepth+' 手'
+  depth.title = depth.hidden ? '' : '上次落子完成的主搜索深度。双方各走一次算 2 手，不含额外的吃子和应将。'
 }
 
 const outcome = s => !s.winner ? '和棋' : s.winner === s.side ? '你赢了' : '对方获胜'
@@ -248,7 +278,25 @@ function notice(s) {
 
 function updateBoard() {
   clearEffects()
-  if (game.state && !covered()) render(game.state)
+  if (game.state && !covered() && !study.active) render(game.state)
+}
+
+function canStudy() {
+  return !covered() && !dialog.open && !encoded && !compact && !pending && game.state?.mode === 'ai'
+}
+
+function endStudy(practice) {
+  if (practice && game.state?.mode === 'ai') {
+    const begin = () => {
+      coach.enable()
+      if (game.state.result) reset()
+      else if (log.reviewing) log.seek(game.state.history.length)
+      else updateBoard()
+    }
+    if (game.state.result) confirmAction('带提示练一局','上一局已结束。重新开一局，并打开实战提示？','开始练习',begin)
+    else return begin()
+  }
+  updateBoard()
 }
 
 function setCompact(value) {
@@ -267,6 +315,7 @@ function clearEntry() {
 }
 
 function selection(selected, count) {
+  coach.select(selected)
   const s = board.state
   const last = s.history.at(-1)
   const at = pending?.from ?? (selected >= 0 ? selected : last?.to)
@@ -291,10 +340,10 @@ function selection(selected, count) {
 }
 
 function chooseMove(move) {
-  if (!game.state || pending || log.reviewing || covered()) return
+  if (!game.state || pending || log.reviewing || covered() || study.active) return
   if (game.busy || !online) return message('正在同步，请稍后再试')
   clearEntry()
-  if (option('confirmMove')) {
+  if (option('confirmMove') || coach.needsConfirmation(move)) {
     pending = move
     updateBoard()
     $('#send-move').focus({preventScroll:true})
@@ -379,6 +428,7 @@ function openLAN() {
 }
 
 function promptInvite(code,error) {
+  if (study.active) study.close()
   if (covered()) deferredInvite = {code,error}
   else invite(game.state,enterRoom,code,error)
 }
@@ -404,6 +454,8 @@ async function toss() {
 
 initPrivacy(() => {
   sound.stop()
+  study.stopDrag()
+  coach.hide()
   board.stopDrag()
   board.selected = -1
   clearEffects()
@@ -417,9 +469,15 @@ initPrivacy(() => {
 },sound)
 initUpdates()
 $('#help').onclick = help
+$('#learn').onclick = () => {
+  board.stopDrag()
+  clearEffects()
+  study.open()
+}
 $('#flip').onclick = () => { reversed = !reversed; updateBoard() }
 $('#schedule').onclick = () => {
   if (!wide.matches) return
+  if (study.active) study.close()
   save('schedule',!schedule)
   applyLayout()
 }
@@ -451,7 +509,23 @@ $('#away').onclick = async () => {
   $('#away').disabled = false
 }
 $('#reset').onclick = () => reset()
-$('#undo').onclick = () => send('undo')
+$('#undo').onclick = () => {
+  const s = game.state
+  if (!s || game.busy || pending || covered() || study.active) return
+  if (!log.reviewing) {
+    const waiting = s.mode === 'ai' && s.turn !== s.side && !s.result
+    return send('undo',waiting ? {ply:s.history.length-1} : {})
+  }
+  if (s.mode !== 'ai' || !s.undo || encoded || compact) return
+  const ply = practicePly(s.side,log.index)
+  const where = !ply ? '开局' : '第 '+ply+' 手结束后'
+  const why = log.index > ply ? '这手是你走的，将退到你走这一步之前。'
+    : log.index < ply ? '你执黑，保留电脑的第一手。' : ''
+  confirmAction('从这里重下',why+'回到'+where+'，撤掉后面的 '+(s.history.length-ply)+' 手，轮到你走。','确认重下',() => {
+    if (s.room !== game.state?.room || s.version !== game.state.version) return message('局面已变化，请重新选一手',true)
+    send('rewind',{ply})
+  })
+}
 $('#invite').onclick = $('#room-id').onclick = openLAN
 $('#draw').onclick = () => send('draw')
 $('#resign').onclick = () => confirmAction(encoded ? '确认结束' : '确认认输',
@@ -472,6 +546,10 @@ window.addEventListener('keydown', e => {
   if (e.repeat || e.isComposing || covered() || dialog.open || e.altKey || !game.state) return
   if (e.target.matches?.('input:not([type="checkbox"],[type="range"]),textarea,select,[contenteditable]')) return
   const key = e.key.toLowerCase()
+  if (study.active) {
+    if (e.ctrlKey || e.metaKey || !['s','?','q','c','m'].includes(key)) return
+    if (key === 'c' || key === 'm') study.close()
+  }
   if (key === '/' && !e.ctrlKey && !e.metaKey && !input.disabled) {
     e.preventDefault()
     input.focus()
@@ -480,13 +558,15 @@ window.addEventListener('keydown', e => {
   }
   const id = (e.ctrlKey || e.metaKey)
     ? (key === 'z' && !e.shiftKey ? 'undo' : '')
-    : ({c:'codes',f:'flip',m:'compact',q:'schedule',t:'tomato',s:'audio-toggle','?':'help','[':'prev',']':'next',home:'first',end:'last'})[key]
+    : ({c:'codes',f:'flip',m:'compact',q:'schedule',t:'tomato',s:'audio-toggle',h:'ai-guide','?':'help','[':'prev',']':'next',home:'first',end:'last'})[key]
+  if (id === 'ai-guide' && $('#ai-guide').hidden) return
   if (id && !(pending && ['first','prev','next','last'].includes(id))) {
     e.preventDefault()
     $('#'+id).click()
   }
 },true)
 function onBlur() {
+  study.stopDrag()
   board.stopDrag()
   clearEffects()
 }

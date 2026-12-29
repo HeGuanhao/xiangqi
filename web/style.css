@@ -176,7 +176,7 @@ kbd {
 #send-move:hover, .reviewing #last:hover { background: #d8eee5; }
 
 /* A square in the game corresponds to one cell, including the outer ranks. */
-#grid {
+#grid, #lesson-grid {
   display: grid;
   grid-template-columns: var(--letters) repeat(9,var(--row));
   grid-template-rows: var(--letters) repeat(10,var(--row));

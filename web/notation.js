@@ -8,6 +8,13 @@ const rank = i => Math.floor(i/9)
 export const column = x => 'ABCDEFGHI'[x]
 export const coordinate = i => column(i%9) + (1+rank(i))
 export const coordinates = m => coordinate(m.from)+'→'+coordinate(m.to)
+
+// A row in the log represents the position *after* that move. To replay
+// your own move undo it too. Black must keep the computer's first move.
+export function practicePly(side,step) {
+  const first = side === 'black' ? 1 : 0
+  return first + 2*Math.max(0,Math.floor((step-first)/2))
+}
 export const sideOf = piece => piece === '.' ? '' : piece === piece.toUpperCase() ? 'red' : 'black'
 export const label = (piece, encoded = false) => encoded
   ? piece.toUpperCase() + (sideOf(piece) === 'red' ? '1' : '2')

@@ -1,5 +1,7 @@
 // The toolbar and the cover use the same small, locally drawn line icons.
 const paths = {
+  book: '<path d="M12 6a10 10 0 0 0-9-1v14a10 10 0 0 1 9 1 10 10 0 0 1 9-1V5a10 10 0 0 0-9 1Zm0 0v14M6 9h3m-3 4h3m6-4h3m-3 4h3"/>',
+  bulb: '<path d="M9 17h6m-5 4h4M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9M10 9l2 2m2-2-2 2v5"/>',
   trend: '<path d="M3 4v16h18M6 14l4-5 4 3 6-7"/>',
   caret: '<path d="m6 9 6 6 6-6"/>',
   speaker: '<path d="M3 9v6h4l5 4V5L7 9zM16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>',

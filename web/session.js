@@ -49,6 +49,14 @@ export class Session {
     this.poll = null
   }
 
+  // Read-only, unlike send(). Don't interrupt a poll or apply this
+  // snapshot if a real move or a room change overtakes the analysis.
+  async advice(signal) {
+    const {room, version} = this.state
+    const data = await post({action:'coach', room, version},signal)
+    if (this.state?.room === room && this.state.version === version) return data.advice
+  }
+
   // A single outstanding long poll per tab. On each foreground command we
   // cancel it, then resume from the version returned by the server.
   async listen() {
